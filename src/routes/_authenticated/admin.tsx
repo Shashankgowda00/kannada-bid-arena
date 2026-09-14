@@ -1,0 +1,894 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Download,
+  Gavel,
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldAlert,
+  SkipBack,
+  SkipForward,
+  Square,
+  Trash2,
+  Undo2,
+  Upload,
+  XCircle,
+} from "lucide-react";
+import { toast } from "sonner";
+import { SiteHeader } from "@/components/auction/SiteHeader";
+import { PlayerSpotlight } from "@/components/auction/PlayerSpotlight";
+import { BidBoard } from "@/components/auction/BidBoard";
+import { TeamsRail } from "@/components/auction/TeamsRail";
+import { ActivityFeed } from "@/components/auction/ActivityFeed";
+import { ResultFlash } from "@/components/auction/ResultFlash";
+import { useAuctionLive, type Player, type Team } from "@/hooks/useAuctionLive";
+import { useAccess } from "@/hooks/useSession";
+import {
+  adminAction,
+  assignTeamOwner,
+  deletePlayer,
+  deleteTeam,
+  importPlayers,
+  listAccounts,
+  listAuditLogs,
+  savePlayer,
+  saveTeam,
+  setRole,
+} from "@/lib/auction.functions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/switch";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { formatMoney, formatTime } from "@/lib/format";
+import { downloadCsv, parseCsv } from "@/lib/csv";
+
+export const Route = createFileRoute("/_authenticated/admin")({
+  component: AdminPage,
+});
+
+function AdminPage() {
+  const access = useAccess();
+  const live = useAuctionLive();
+  const act = useServerFn(adminAction);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function run(action: string, extra: Record<string, unknown> = {}, okMsg?: string) {
+    setBusy(action);
+    try {
+      await act({ data: { action, ...extra } as never });
+      if (okMsg) toast.success(okMsg);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Action failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (access.ready && !access.isAdmin) {
+    return (
+      <div className="stadium-bg min-h-screen">
+        <SiteHeader />
+        <div className="mx-auto max-w-lg px-4 py-20 text-center">
+          <ShieldAlert className="mx-auto size-10 text-destructive" />
+          <h1 className="mt-3 text-2xl">Auctioneer access only</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            This dashboard is restricted to the auctioneer account.
+          </p>
+          <Button className="mt-5" asChild>
+            <Link to="/live">Watch the live auction</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const state = live.state;
+
+  return (
+    <div className="stadium-bg min-h-screen">
+      <SiteHeader />
+      <ResultFlash results={live.results} playerById={live.playerById} teamById={live.teamById} />
+      <main className="mx-auto max-w-7xl px-4 py-6">
+        <div className="mb-5">
+          <p className="text-xs tracking-[0.3em] text-primary">AUCTIONEER CONTROL</p>
+          <h1 className="text-3xl">{state?.tournament_name}</h1>
+        </div>
+
+        <Tabs defaultValue="control">
+          <TabsList className="flex-wrap">
+            <TabsTrigger value="control">Auction</TabsTrigger>
+            <TabsTrigger value="players">Players</TabsTrigger>
+            <TabsTrigger value="teams">Teams</TabsTrigger>
+            <TabsTrigger value="accounts">Owners</TabsTrigger>
+            <TabsTrigger value="logs">Audit</TabsTrigger>
+          </TabsList>
+
+          {/* ---------------- AUCTION CONTROL ---------------- */}
+          <TabsContent value="control" className="mt-4 space-y-4">
+            <div className="grid gap-4 lg:grid-cols-12">
+              <div className="lg:col-span-4">
+                <PlayerSpotlight player={live.currentPlayer} />
+              </div>
+              <div className="lg:col-span-5 space-y-4">
+                <BidBoard
+                  state={state}
+                  player={live.currentPlayer}
+                  leadingTeam={live.leadingTeam}
+                />
+                <div className="glass grid grid-cols-2 gap-2 rounded-2xl p-4 sm:grid-cols-3">
+                  <Button disabled={!!busy} onClick={() => run("START", {}, "Auction started")}>
+                    <Play className="size-4" /> Start
+                  </Button>
+                  <Button
+                    disabled={!!busy}
+                    onClick={() => run("OPEN_BIDDING", {}, "Bidding open")}
+                  >
+                    <Gavel className="size-4" /> Open bidding
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={!!busy}
+                    onClick={() => run("PAUSE", {}, "Bidding paused")}
+                  >
+                    <Pause className="size-4" /> Pause
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={!!busy}
+                    onClick={() => run("RESUME", {}, "Bidding resumed")}
+                  >
+                    <Play className="size-4" /> Resume
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={!!busy}
+                    onClick={() => run("RESET_TIMER", {}, "Timer restarted")}
+                  >
+                    <RotateCcw className="size-4" /> Reset timer
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={!!busy}
+                    onClick={() => run("END", {}, "Auction ended")}
+                  >
+                    <Square className="size-4" /> End auction
+                  </Button>
+
+                  <ConfirmButton
+                    label="SOLD"
+                    className="col-span-2 h-14 bg-[var(--sold)] text-background hover:bg-[var(--sold)]/90 sm:col-span-2"
+                    icon={<Gavel className="size-5" />}
+                    title="Confirm sale"
+                    description={`Sell ${live.currentPlayer?.name ?? "this player"} to ${
+                      live.leadingTeam?.name ?? "the leading team"
+                    } for ${formatMoney(state?.current_bid)}?`}
+                    onConfirm={() => run("SOLD", {}, "Player sold")}
+                  />
+                  <ConfirmButton
+                    label="UNSOLD"
+                    className="h-14 bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    icon={<XCircle className="size-5" />}
+                    title="Mark unsold"
+                    description={`Mark ${live.currentPlayer?.name ?? "this player"} as unsold?`}
+                    onConfirm={() => run("UNSOLD", {}, "Player marked unsold")}
+                  />
+
+                  <Button
+                    variant="secondary"
+                    disabled={!!busy}
+                    onClick={() => run("PREV")}
+                  >
+                    <SkipBack className="size-4" /> Previous
+                  </Button>
+                  <Button variant="secondary" disabled={!!busy} onClick={() => run("NEXT")}>
+                    <SkipForward className="size-4" /> Next player
+                  </Button>
+                  <ConfirmButton
+                    label="Undo last"
+                    className="bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                    icon={<Undo2 className="size-4" />}
+                    title="Undo the last result"
+                    description="This reverses the last SOLD or UNSOLD call, refunds the purse and puts the player back on the block."
+                    onConfirm={() => run("UNDO", {}, "Last result undone")}
+                  />
+                </div>
+
+                <div className="glass grid gap-3 rounded-2xl p-4 sm:grid-cols-3">
+                  <NumberSetting
+                    label="Bid increment"
+                    value={Number(state?.bid_increment ?? 0)}
+                    onSave={(v) => run("SET_INCREMENT", { value: v }, "Increment updated")}
+                  />
+                  <NumberSetting
+                    label="Timer (seconds)"
+                    value={Number(state?.timer_seconds ?? 30)}
+                    onSave={(v) => run("SET_TIMER", { value: v }, "Timer updated")}
+                  />
+                  <div className="flex items-center justify-between rounded-lg border border-border/60 bg-secondary/40 p-3">
+                    <span className="text-sm">Auto-extend timer</span>
+                    <Switch
+                      checked={state?.auto_extend ?? false}
+                      onCheckedChange={() => run("TOGGLE_AUTO_EXTEND")}
+                    />
+                  </div>
+                </div>
+
+                <div className="glass rounded-2xl p-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <p className="text-xs tracking-[0.2em] text-muted-foreground">DANGER ZONE</p>
+                    <ConfirmButton
+                      label="Reset entire auction"
+                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      icon={<RotateCcw className="size-4" />}
+                      title="Reset the whole auction?"
+                      description="Every bid, result and squad is cleared and all purses go back to their starting value. This cannot be undone."
+                      onConfirm={() => run("RESET_AUCTION", {}, "Auction reset")}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="lg:col-span-3 space-y-4">
+                <TeamsRail
+                  teams={live.teams}
+                  leadingTeamId={state?.current_bid_team_id ?? null}
+                  squadCount={live.squadCount}
+                />
+                <div className="glass rounded-2xl p-4">
+                  <p className="mb-3 text-xs tracking-[0.2em] text-muted-foreground">
+                    PLAYER QUEUE
+                  </p>
+                  <div className="flex max-h-72 flex-col gap-1 overflow-y-auto">
+                    {live.players.map((p) => (
+                      <button
+                        key={p.id}
+                        onClick={() => run("SET_PLAYER", { playerId: p.id })}
+                        className={`flex items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-accent ${
+                          p.id === state?.current_player_id
+                            ? "border border-primary bg-primary/10"
+                            : "border border-border/50 bg-secondary/30"
+                        }`}
+                      >
+                        <span className="truncate">
+                          {p.auction_order}. {p.name}
+                        </span>
+                        <span
+                          className={
+                            p.status === "SOLD"
+                              ? "text-[var(--sold)]"
+                              : p.status === "UNSOLD"
+                                ? "text-destructive"
+                                : "text-muted-foreground"
+                          }
+                        >
+                          {p.status === "IN_AUCTION" ? "ON BLOCK" : p.status}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <ActivityFeed
+              bids={live.bids}
+              results={live.results}
+              playerById={live.playerById}
+              teamById={live.teamById}
+            />
+          </TabsContent>
+
+          {/* ---------------- PLAYERS ---------------- */}
+          <TabsContent value="players" className="mt-4">
+            <PlayersTab players={live.players} teams={live.teams} onAction={run} />
+          </TabsContent>
+
+          {/* ---------------- TEAMS ---------------- */}
+          <TabsContent value="teams" className="mt-4">
+            <TeamsTab teams={live.teams} squadCount={live.squadCount} spent={live.spent} />
+          </TabsContent>
+
+          {/* ---------------- OWNERS ---------------- */}
+          <TabsContent value="accounts" className="mt-4">
+            <AccountsTab teams={live.teams} />
+          </TabsContent>
+
+          {/* ---------------- AUDIT ---------------- */}
+          <TabsContent value="logs" className="mt-4">
+            <AuditTab />
+          </TabsContent>
+        </Tabs>
+      </main>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function ConfirmButton({
+  label,
+  description,
+  title,
+  onConfirm,
+  className,
+  icon,
+}: {
+  label: string;
+  description: string;
+  title: string;
+  onConfirm: () => void;
+  className?: string;
+  icon?: React.ReactNode;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button className={className}>
+          {icon}
+          {label}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>Confirm</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function NumberSetting({
+  label,
+  value,
+  onSave,
+}: {
+  label: string;
+  value: number;
+  onSave: (v: number) => void;
+}) {
+  const [v, setV] = useState(String(value));
+  return (
+    <div className="rounded-lg border border-border/60 bg-secondary/40 p-3">
+      <Label className="text-xs uppercase text-muted-foreground">{label}</Label>
+      <div className="mt-1 flex gap-2">
+        <Input value={v} onChange={(e) => setV(e.target.value)} className="h-9" />
+        <Button size="sm" className="h-9" onClick={() => onSave(Number(v))}>
+          Set
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------ Players ------------------------------ */
+
+const emptyPlayer = {
+  name: "",
+  player_code: "",
+  category: "Assaulter",
+  base_price: 100000,
+  role: "",
+  batting_style: "",
+  bowling_style: "",
+  photo_url: "",
+  auction_order: 99,
+};
+
+function PlayersTab({
+  players,
+  teams,
+  onAction,
+}: {
+  players: Player[];
+  teams: Team[];
+  onAction: (a: string, extra?: Record<string, unknown>, msg?: string) => Promise<void>;
+}) {
+  const save = useServerFn(savePlayer);
+  const del = useServerFn(deletePlayer);
+  const importFn = useServerFn(importPlayers);
+  const [search, setSearch] = useState("");
+  const [form, setForm] = useState<Record<string, unknown>>({ ...emptyPlayer });
+  const [open, setOpen] = useState(false);
+
+  const filtered = players.filter((p) =>
+    `${p.name} ${p.category} ${p.player_code ?? ""}`.toLowerCase().includes(search.toLowerCase()),
+  );
+
+  async function submit() {
+    try {
+      await save({ data: { ...form, base_price: Number(form["base_price"]), auction_order: Number(form["auction_order"]) } as never });
+      toast.success("Player saved");
+      setOpen(false);
+      setForm({ ...emptyPlayer });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save player");
+    }
+  }
+
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const rows = parseCsv(await file.text()).map((r) => ({
+      name: r["name"],
+      player_code: r["player_code"] ?? null,
+      category: r["category"] || "Assaulter",
+      base_price: Number(r["base_price"] || 100000),
+      role: r["role"] ?? null,
+      batting_style: r["batting_style"] ?? null,
+      bowling_style: r["bowling_style"] ?? null,
+      auction_order: Number(r["auction_order"] || 99),
+    }));
+    try {
+      const res = await importFn({ data: { rows } as never });
+      toast.success(`Imported ${res.count} players`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Import failed");
+    }
+    e.target.value = "";
+  }
+
+  return (
+    <div className="glass rounded-2xl p-4">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Input
+          placeholder="Search players…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="max-w-xs"
+        />
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Button variant="secondary" asChild>
+            <label className="cursor-pointer">
+              <Upload className="size-4" /> Import CSV
+              <input type="file" accept=".csv" className="hidden" onChange={onFile} />
+            </label>
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              downloadCsv(
+                "kgpl-players.csv",
+                players.map((p) => ({
+                  player_code: p.player_code,
+                  name: p.name,
+                  category: p.category,
+                  base_price: p.base_price,
+                  role: p.role,
+                  batting_style: p.batting_style,
+                  bowling_style: p.bowling_style,
+                  auction_order: p.auction_order,
+                  status: p.status,
+                  sold_price: p.sold_price,
+                  team: teams.find((t) => t.id === p.sold_team_id)?.name ?? "",
+                })),
+              )
+            }
+          >
+            <Download className="size-4" /> Export CSV
+          </Button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={() => setForm({ ...emptyPlayer })}>Add player</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{form["id"] ? "Edit player" : "Add player"}</DialogTitle>
+              </DialogHeader>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {[
+                  ["name", "Full name"],
+                  ["player_code", "Player ID"],
+                  ["category", "Category"],
+                  ["base_price", "Base price"],
+                  ["role", "Role"],
+                  ["batting_style", "Batting style"],
+                  ["bowling_style", "Bowling style"],
+                  ["photo_url", "Photo URL"],
+                  ["auction_order", "Auction order"],
+                ].map(([key, label]) => (
+                  <div key={key}>
+                    <Label className="text-xs">{label}</Label>
+                    <Input
+                      value={String(form[key!] ?? "")}
+                      onChange={(e) => setForm({ ...form, [key!]: e.target.value })}
+                    />
+                  </div>
+                ))}
+              </div>
+              <Button onClick={submit}>Save player</Button>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs uppercase text-muted-foreground">
+            <tr>
+              <th className="p-2">#</th>
+              <th className="p-2">Player</th>
+              <th className="p-2">Category</th>
+              <th className="p-2">Base</th>
+              <th className="p-2">Status</th>
+              <th className="p-2">Sold to</th>
+              <th className="p-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((p) => (
+              <tr key={p.id} className="border-t border-border/50">
+                <td className="p-2 text-muted-foreground">{p.auction_order}</td>
+                <td className="p-2 font-medium">{p.name}</td>
+                <td className="p-2">{p.category}</td>
+                <td className="p-2">{formatMoney(p.base_price)}</td>
+                <td className="p-2">{p.status}</td>
+                <td className="p-2">
+                  {teams.find((t) => t.id === p.sold_team_id)?.name ?? "—"}
+                  {p.sold_price ? ` · ${formatMoney(p.sold_price)}` : ""}
+                </td>
+                <td className="flex flex-wrap gap-1 p-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setForm({
+                        id: p.id,
+                        name: p.name,
+                        player_code: p.player_code ?? "",
+                        category: p.category,
+                        base_price: p.base_price,
+                        role: p.role ?? "",
+                        batting_style: p.batting_style ?? "",
+                        bowling_style: p.bowling_style ?? "",
+                        photo_url: p.photo_url ?? "",
+                        auction_order: p.auction_order,
+                      });
+                      setOpen(true);
+                    }}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => onAction("SET_PLAYER", { playerId: p.id }, "Player on the block")}
+                  >
+                    On block
+                  </Button>
+                  {(p.status === "UNSOLD" || p.status === "SOLD") && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => onAction("RE_AUCTION", { playerId: p.id }, "Player re-auctioned")}
+                    >
+                      Re-auction
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={async () => {
+                      try {
+                        await del({ data: { id: p.id } });
+                        toast.success("Player removed");
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : "Delete failed");
+                      }
+                    }}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------ Teams ------------------------------ */
+
+const emptyTeam = {
+  name: "",
+  short_name: "",
+  owner_name: "",
+  color: "#d4af37",
+  initial_purse: 10000000,
+  max_squad: 8,
+  min_squad: 5,
+  logo_url: "",
+};
+
+function TeamsTab({
+  teams,
+  squadCount,
+  spent,
+}: {
+  teams: Team[];
+  squadCount: (id: string) => number;
+  spent: (id: string) => number;
+}) {
+  const save = useServerFn(saveTeam);
+  const del = useServerFn(deleteTeam);
+  const [form, setForm] = useState<Record<string, unknown>>({ ...emptyTeam });
+  const [open, setOpen] = useState(false);
+
+  async function submit() {
+    try {
+      await save({
+        data: {
+          ...form,
+          initial_purse: Number(form["initial_purse"]),
+          max_squad: Number(form["max_squad"]),
+          min_squad: Number(form["min_squad"]),
+        } as never,
+      });
+      toast.success("Team saved");
+      setOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save team");
+    }
+  }
+
+  async function patch(id: string, values: Record<string, unknown>) {
+    try {
+      await save({ data: { id, ...values } as never });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Update failed");
+    }
+  }
+
+  return (
+    <div className="glass rounded-2xl p-4">
+      <div className="mb-4 flex items-center gap-2">
+        <p className="text-xs tracking-[0.2em] text-muted-foreground">TEAMS</p>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button className="ml-auto" onClick={() => setForm({ ...emptyTeam })}>
+              Add team
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{form["id"] ? "Edit team" : "Add team"}</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                ["name", "Team name"],
+                ["short_name", "Short code"],
+                ["owner_name", "Owner name"],
+                ["color", "Team colour (hex)"],
+                ["initial_purse", "Initial purse"],
+                ["max_squad", "Max squad"],
+                ["min_squad", "Min squad"],
+                ["logo_url", "Logo URL"],
+              ].map(([key, label]) => (
+                <div key={key}>
+                  <Label className="text-xs">{label}</Label>
+                  <Input
+                    value={String(form[key!] ?? "")}
+                    onChange={(e) => setForm({ ...form, [key!]: e.target.value })}
+                  />
+                </div>
+              ))}
+            </div>
+            <Button onClick={submit}>Save team</Button>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        {teams.map((t) => (
+          <div key={t.id} className="rounded-xl border border-border/60 bg-secondary/40 p-4">
+            <div className="flex items-center gap-3">
+              <span
+                className="display flex size-10 items-center justify-center rounded-lg text-background"
+                style={{ backgroundColor: t.color }}
+              >
+                {t.short_name ?? t.name.slice(0, 3).toUpperCase()}
+              </span>
+              <div className="mr-auto">
+                <p className="font-semibold">{t.name}</p>
+                <p className="text-xs text-muted-foreground">{t.owner_name ?? "No owner"}</p>
+              </div>
+              <div className="text-right text-sm">
+                <p className="display text-primary">{formatMoney(t.remaining_purse)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {squadCount(t.id)}/{t.max_squad} · spent {formatMoney(spent(t.id))}
+                </p>
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+              <label className="flex items-center gap-2">
+                <Switch
+                  checked={t.bidding_enabled}
+                  onCheckedChange={(v) => patch(t.id, { bidding_enabled: v })}
+                />
+                Bidding
+              </label>
+              <label className="flex items-center gap-2">
+                <Switch
+                  checked={t.active}
+                  onCheckedChange={(v) => patch(t.id, { active: v })}
+                />
+                Active
+              </label>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="ml-auto"
+                onClick={() => {
+                  setForm({
+                    id: t.id,
+                    name: t.name,
+                    short_name: t.short_name ?? "",
+                    owner_name: t.owner_name ?? "",
+                    color: t.color,
+                    initial_purse: t.initial_purse,
+                    max_squad: t.max_squad,
+                    min_squad: t.min_squad,
+                    logo_url: t.logo_url ?? "",
+                  });
+                  setOpen(true);
+                }}
+              >
+                Edit
+              </Button>
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={async () => {
+                  try {
+                    await del({ data: { id: t.id } });
+                    toast.success("Team removed");
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Delete failed");
+                  }
+                }}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------ Accounts ------------------------------ */
+
+function AccountsTab({ teams }: { teams: Team[] }) {
+  const list = useServerFn(listAccounts);
+  const assign = useServerFn(assignTeamOwner);
+  const role = useServerFn(setRole);
+  const accounts = useQuery({ queryKey: ["accounts"], queryFn: () => list() });
+
+  const roleOf = (id: string) =>
+    (accounts.data?.roles ?? []).filter((r) => r.user_id === id).map((r) => r.role);
+
+  return (
+    <div className="glass rounded-2xl p-4">
+      <p className="mb-3 text-xs tracking-[0.2em] text-muted-foreground">
+        REGISTERED ACCOUNTS — assign owners to teams
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs uppercase text-muted-foreground">
+            <tr>
+              <th className="p-2">Account</th>
+              <th className="p-2">Roles</th>
+              <th className="p-2">Team</th>
+              <th className="p-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {(accounts.data?.profiles ?? []).map((p: Record<string, unknown>) => {
+              const id = String(p["id"]);
+              const team = teams.find((t) => t.owner_user_id === id);
+              return (
+                <tr key={id} className="border-t border-border/50">
+                  <td className="p-2">
+                    <p className="font-medium">{String(p["display_name"] ?? "—")}</p>
+                    <p className="text-xs text-muted-foreground">{String(p["email"] ?? "")}</p>
+                  </td>
+                  <td className="p-2">{roleOf(id).join(", ") || "viewer"}</td>
+                  <td className="p-2">{team?.name ?? "—"}</td>
+                  <td className="flex flex-wrap gap-1 p-2">
+                    <select
+                      className="rounded-md border border-input bg-background px-2 py-1 text-sm"
+                      value={team?.id ?? ""}
+                      onChange={async (e) => {
+                        try {
+                          await assign({
+                            data: { teamId: e.target.value, userId: id },
+                          });
+                          toast.success("Owner assigned");
+                          await accounts.refetch();
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : "Assign failed");
+                        }
+                      }}
+                    >
+                      <option value="">Assign team…</option>
+                      {teams.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={async () => {
+                        const has = roleOf(id).includes("admin");
+                        try {
+                          await role({ data: { userId: id, role: "admin", grant: !has } });
+                          toast.success(has ? "Auctioneer access removed" : "Auctioneer access granted");
+                          await accounts.refetch();
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : "Role change failed");
+                        }
+                      }}
+                    >
+                      {roleOf(id).includes("admin") ? "Revoke admin" : "Make admin"}
+                    </Button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function AuditTab() {
+  const list = useServerFn(listAuditLogs);
+  const logs = useQuery({ queryKey: ["audit"], queryFn: () => list() });
+  return (
+    <div className="glass rounded-2xl p-4">
+      <p className="mb-3 text-xs tracking-[0.2em] text-muted-foreground">ADMIN AUDIT TRAIL</p>
+      <div className="flex flex-col gap-2 text-sm">
+        {(logs.data ?? []).map((l: Record<string, unknown>) => (
+          <div
+            key={String(l["id"])}
+            className="flex flex-wrap justify-between gap-2 rounded-lg border border-border/60 bg-secondary/40 px-3 py-2"
+          >
+            <span className="font-medium text-primary">{String(l["action"])}</span>
+            <span className="text-muted-foreground">{JSON.stringify(l["details"])}</span>
+            <span className="text-xs text-muted-foreground">
+              {formatTime(String(l["created_at"]))}
+            </span>
+          </div>
+        ))}
+        {(logs.data ?? []).length === 0 && (
+          <p className="py-6 text-center text-muted-foreground">No admin actions logged yet.</p>
+        )}
+      </div>
+    </div>
+  );
+}
