@@ -628,3 +628,142 @@ export const adminExists = createServerFn({ method: "GET" }).handler(async () =>
     .eq("role", "admin");
   return { exists: (count ?? 0) > 0 };
 });
+
+/* ------------------------------------------------------------------ */
+/* TEAM SELF-REGISTRATION (owners) + APPROVAL (auctioneer)             */
+/* ------------------------------------------------------------------ */
+
+const DEFAULT_PURSE = 10000000;
+
+export const registerMyTeam = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (input: {
+      name: string;
+      short_name?: string;
+      owner_name: string;
+      owner_email: string;
+      logo_url?: string;
+      color?: string;
+    }) => input,
+  )
+  .handler(async ({ data, context }) => {
+    const admin = await getAdmin();
+    const name = (data.name ?? "").trim();
+    const ownerName = (data.owner_name ?? "").trim();
+    const ownerEmail = (data.owner_email ?? "").trim().toLowerCase();
+    if (!name) throw new Error("Team name is required");
+    if (!ownerName) throw new Error("Your name is required");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ownerEmail)) throw new Error("Enter a valid email address");
+    if (data.logo_url && data.logo_url.length > 900000)
+      throw new Error("Logo image is too large — please use a smaller photo");
+
+    const { data: existing } = await admin
+      .from("teams")
+      .select("id")
+      .eq("owner_user_id", context.userId)
+      .maybeSingle();
+    if (existing) throw new Error("You have already registered a team");
+
+    const { data: sameName } = await admin
+      .from("teams")
+      .select("id")
+      .ilike("name", name)
+      .maybeSingle();
+    if (sameName) throw new Error("A team with that name already exists");
+
+    const { error } = await admin.from("teams").insert({
+      name,
+      short_name: (data.short_name ?? name.slice(0, 3)).toUpperCase().slice(0, 4),
+      owner_name: ownerName,
+      owner_email: ownerEmail,
+      owner_user_id: context.userId,
+      logo_url: data.logo_url ?? null,
+      color: data.color ?? "#c9a227",
+      initial_purse: DEFAULT_PURSE,
+      remaining_purse: DEFAULT_PURSE,
+      approval_status: "PENDING",
+      active: false,
+      bidding_enabled: false,
+    });
+    if (error) throw new Error(error.message);
+
+    await admin
+      .from("user_roles")
+      .upsert({ user_id: context.userId, role: "owner" }, { onConflict: "user_id,role" });
+    await log(admin, context.userId, "TEAM_REGISTERED", { name, ownerEmail });
+    return { ok: true };
+  });
+
+export const reviewTeam = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { teamId: string; approve: boolean; initial_purse?: number }) => input)
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const admin = await getAdmin();
+    const purse =
+      data.initial_purse != null && Number(data.initial_purse) > 0
+        ? Number(data.initial_purse)
+        : null;
+    const patch = data.approve
+      ? {
+          approval_status: "APPROVED",
+          active: true,
+          bidding_enabled: true,
+          ...(purse ? { initial_purse: purse, remaining_purse: purse } : {}),
+        }
+      : { approval_status: "REJECTED", active: false, bidding_enabled: false };
+    const { error } = await admin.from("teams").update(patch).eq("id", data.teamId);
+    if (error) throw new Error(error.message);
+    await log(admin, context.userId, data.approve ? "TEAM_APPROVED" : "TEAM_REJECTED", data);
+    return { ok: true };
+  });
+
+/* ------------------------------------------------------------------ */
+/* AUCTIONEER CREDENTIALS ISSUED BY THE SITE                           */
+/* ------------------------------------------------------------------ */
+
+function randomPassword() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+  const bytes = new Uint8Array(14);
+  crypto.getRandomValues(bytes);
+  return "Kgpl-" + Array.from(bytes, (b) => chars[b % chars.length]).join("");
+}
+
+/** Creates the one dedicated auctioneer account and returns its credentials once. */
+export const provisionAuctioneer = createServerFn({ method: "POST" }).handler(async () => {
+  const admin = await getAdmin();
+  const { count } = await admin
+    .from("user_roles")
+    .select("id", { count: "exact", head: true })
+    .eq("role", "admin");
+  if ((count ?? 0) > 0) throw new Error("The auctioneer account has already been created");
+
+  const email = `auctioneer@kgpl.auction`;
+  const password = randomPassword();
+
+  const { data: created, error } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { display_name: "KGPL Auctioneer" },
+  });
+  let userId: string | undefined = created?.user?.id;
+  if (error || !userId) {
+    // account already exists from an earlier attempt — reset its password instead
+    const { data: listed } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+    const found = (listed?.users ?? []).find((u: any) => u.email === email);
+    if (!found) throw new Error(error?.message ?? "Could not create the auctioneer account");
+    userId = found.id;
+    await admin.auth.admin.updateUserById(userId!, { password, email_confirm: true });
+  }
+
+  await admin
+    .from("user_roles")
+    .upsert({ user_id: userId, role: "admin" }, { onConflict: "user_id,role" });
+  await admin
+    .from("profiles")
+    .upsert({ id: userId, email, display_name: "KGPL Auctioneer" }, { onConflict: "id" });
+  await log(admin, userId!, "AUCTIONEER_PROVISIONED", { email });
+  return { email, password };
+});
