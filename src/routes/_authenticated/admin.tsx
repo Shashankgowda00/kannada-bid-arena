@@ -748,6 +748,7 @@ function TeamsTab({
                     name: t.name,
                     short_name: t.short_name ?? "",
                     owner_name: t.owner_name ?? "",
+                    owner_email: t.owner_email ?? "",
                     color: t.color,
                     initial_purse: t.initial_purse,
                     max_squad: t.max_squad,
