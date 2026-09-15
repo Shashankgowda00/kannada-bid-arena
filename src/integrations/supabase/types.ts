@@ -289,6 +289,7 @@ export type Database = {
       teams: {
         Row: {
           active: boolean
+          approval_status: string
           bidding_enabled: boolean
           color: string
           created_at: string
@@ -298,6 +299,7 @@ export type Database = {
           max_squad: number
           min_squad: number
           name: string
+          owner_email: string | null
           owner_name: string | null
           owner_user_id: string | null
           remaining_purse: number
@@ -305,6 +307,7 @@ export type Database = {
         }
         Insert: {
           active?: boolean
+          approval_status?: string
           bidding_enabled?: boolean
           color?: string
           created_at?: string
@@ -314,6 +317,7 @@ export type Database = {
           max_squad?: number
           min_squad?: number
           name: string
+          owner_email?: string | null
           owner_name?: string | null
           owner_user_id?: string | null
           remaining_purse?: number
@@ -321,6 +325,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          approval_status?: string
           bidding_enabled?: boolean
           color?: string
           created_at?: string
@@ -330,6 +335,7 @@ export type Database = {
           max_squad?: number
           min_squad?: number
           name?: string
+          owner_email?: string | null
           owner_name?: string | null
           owner_user_id?: string | null
           remaining_purse?: number
