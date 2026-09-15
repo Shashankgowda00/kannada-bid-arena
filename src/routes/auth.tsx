@@ -172,15 +172,33 @@ function AuthPage() {
             : "Already registered? Sign in instead"}
         </button>
 
-        {noAdmin && (
-          <div className="mt-6 rounded-xl border border-primary/40 bg-primary/10 p-4 text-center text-sm">
-            <p className="font-semibold text-primary">First-time setup</p>
-            <p className="mt-1 text-muted-foreground">
-              No auctioneer exists yet. Sign in, then claim the auctioneer role.
-            </p>
-            <Button size="sm" className="mt-3" onClick={becomeAuctioneer}>
-              Make me the auctioneer
-            </Button>
+        {(noAdmin || creds) && (
+          <div className="mt-6 rounded-xl border border-primary/40 bg-primary/10 p-4 text-sm">
+            <p className="text-center font-semibold text-primary">Auctioneer account</p>
+            {creds ? (
+              <div className="mt-2 space-y-2">
+                <p className="text-muted-foreground">
+                  Save these auctioneer details now — the password is shown only once.
+                </p>
+                <div className="rounded-lg border border-border/60 bg-background/60 p-3 font-mono text-xs">
+                  <p>Email: {creds.email}</p>
+                  <p>Password: {creds.password}</p>
+                </div>
+                <p className="text-muted-foreground">
+                  Sign in above with these details to open the auctioneer panel.
+                </p>
+              </div>
+            ) : (
+              <>
+                <p className="mt-1 text-center text-muted-foreground">
+                  No auctioneer exists yet. The website issues a separate auctioneer email and
+                  password — team owners sign up with their own email.
+                </p>
+                <Button size="sm" className="mt-3 w-full" onClick={becomeAuctioneer}>
+                  Create the auctioneer login
+                </Button>
+              </>
+            )}
           </div>
         )}
       </Card>
