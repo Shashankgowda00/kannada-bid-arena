@@ -46,7 +46,7 @@ export function TeamRegistration({
           short_name: shortName,
           owner_name: ownerName,
           owner_email: email,
-          logo_url: logo || undefined,
+          logo_url: logo,
           color,
         },
       });
