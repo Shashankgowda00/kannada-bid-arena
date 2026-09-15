@@ -80,6 +80,8 @@ export const placeBid = createServerFn({ method: "POST" })
       .eq("owner_user_id", context.userId)
       .maybeSingle();
     if (!team) throw new Error("You are not assigned to a team");
+    if (team.approval_status !== "APPROVED")
+      throw new Error("Your team is waiting for auctioneer approval");
     if (!team.active) throw new Error("Your team is disabled");
     if (!team.bidding_enabled) throw new Error("Bidding is disabled for your team");
 
