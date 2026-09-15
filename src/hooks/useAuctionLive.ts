@@ -8,7 +8,9 @@ export type Team = {
   short_name: string | null;
   logo_url: string | null;
   owner_name: string | null;
+  owner_email: string | null;
   owner_user_id: string | null;
+  approval_status: string;
   color: string;
   initial_purse: number;
   remaining_purse: number;
