@@ -8,7 +8,9 @@ export type Team = {
   short_name: string | null;
   logo_url: string | null;
   owner_name: string | null;
+  owner_email: string | null;
   owner_user_id: string | null;
+  approval_status: string;
   color: string;
   initial_purse: number;
   remaining_purse: number;
@@ -131,12 +133,15 @@ export function useAuctionLive() {
   const allPlayers = list<Player>(players);
   const currentPlayer =
     allPlayers.find((p) => p.id === state.data?.current_player_id) ?? null;
-  const allTeams = list<Team>(teams);
+  const everyTeam = list<Team>(teams);
+  const allTeams = everyTeam.filter((t) => t.approval_status === "APPROVED");
 
   return {
     loading: state.isLoading || teams.isLoading || players.isLoading,
     state: state.data ?? null,
     teams: allTeams,
+    allTeams: everyTeam,
+    pendingTeams: everyTeam.filter((t) => t.approval_status === "PENDING"),
     players: allPlayers,
     results: list<Result>(results),
     bids: list<Bid>(bids),

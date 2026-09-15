@@ -37,6 +37,7 @@ import {
   savePlayer,
   saveTeam,
   setRole,
+  reviewTeam,
 } from "@/lib/auction.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -299,8 +300,9 @@ function AdminPage() {
           </TabsContent>
 
           {/* ---------------- TEAMS ---------------- */}
-          <TabsContent value="teams" className="mt-4">
-            <TeamsTab teams={live.teams} squadCount={live.squadCount} spent={live.spent} />
+          <TabsContent value="teams" className="mt-4 space-y-4">
+            <PendingTeams teams={live.pendingTeams} />
+            <TeamsTab teams={live.allTeams} squadCount={live.squadCount} spent={live.spent} />
           </TabsContent>
 
           {/* ---------------- OWNERS ---------------- */}
@@ -679,6 +681,7 @@ function TeamsTab({
                 ["name", "Team name"],
                 ["short_name", "Short code"],
                 ["owner_name", "Owner name"],
+                ["owner_email", "Owner email"],
                 ["color", "Team colour (hex)"],
                 ["initial_purse", "Initial purse"],
                 ["max_squad", "Max squad"],
@@ -745,6 +748,7 @@ function TeamsTab({
                     name: t.name,
                     short_name: t.short_name ?? "",
                     owner_name: t.owner_name ?? "",
+                    owner_email: t.owner_email ?? "",
                     color: t.color,
                     initial_purse: t.initial_purse,
                     max_squad: t.max_squad,
@@ -888,6 +892,80 @@ function AuditTab() {
         {(logs.data ?? []).length === 0 && (
           <p className="py-6 text-center text-muted-foreground">No admin actions logged yet.</p>
         )}
+      </div>
+    </div>
+  );
+}
+
+/* --------------------- Pending team approvals --------------------- */
+
+function PendingTeams({ teams }: { teams: Team[] }) {
+  const review = useServerFn(reviewTeam);
+  const [purse, setPurse] = useState<Record<string, string>>({});
+
+  if (!teams.length) return null;
+
+  async function decide(id: string, approve: boolean) {
+    try {
+      const value = Number(purse[id]);
+      await review({
+        data: {
+          teamId: id,
+          approve,
+          ...(approve && Number.isFinite(value) && value > 0 ? { initial_purse: value } : {}),
+        },
+      });
+      toast.success(approve ? "Team approved" : "Team rejected");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update team");
+    }
+  }
+
+  return (
+    <div className="glass rounded-2xl border border-primary/40 p-4">
+      <p className="mb-3 text-xs tracking-[0.2em] text-primary">
+        PENDING TEAM REQUESTS ({teams.length})
+      </p>
+      <div className="grid gap-3 md:grid-cols-2">
+        {teams.map((t) => (
+          <div key={t.id} className="rounded-xl border border-border/60 bg-secondary/40 p-4">
+            <div className="flex items-center gap-3">
+              <span
+                className="display flex size-12 items-center justify-center overflow-hidden rounded-lg text-background"
+                style={{ backgroundColor: t.color }}
+              >
+                {t.logo_url ? (
+                  <img src={t.logo_url} alt={`${t.name} logo`} className="size-full object-cover" />
+                ) : (
+                  (t.short_name ?? t.name.slice(0, 3)).toUpperCase()
+                )}
+              </span>
+              <div>
+                <p className="font-semibold">{t.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t.owner_name} · {t.owner_email}
+                </p>
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap items-end gap-2">
+              <div className="grow">
+                <Label className="text-xs">Purse for this team</Label>
+                <Input
+                  inputMode="numeric"
+                  placeholder={String(t.initial_purse)}
+                  value={purse[t.id] ?? ""}
+                  onChange={(e) => setPurse({ ...purse, [t.id]: e.target.value })}
+                />
+              </div>
+              <Button size="sm" onClick={() => decide(t.id, true)}>
+                Approve
+              </Button>
+              <Button size="sm" variant="destructive" onClick={() => decide(t.id, false)}>
+                Reject
+              </Button>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

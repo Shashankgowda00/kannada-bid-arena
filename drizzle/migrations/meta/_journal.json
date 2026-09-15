@@ -8,6 +8,13 @@
       "when": 1789374474273,
       "tag": "0000_auction_core_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1789479279592,
+      "tag": "0001_team_self_registration",
+      "breakpoints": true
     }
   ]
 }
