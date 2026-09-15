@@ -67,15 +67,36 @@ function OwnerDashboard() {
     }
   }
 
-  if (access.ready && !team) {
+  const myTeam = access.team as (Record<string, unknown> & { id: string; name: string }) | null;
+
+  if (access.ready && !myTeam) {
+    return (
+      <div className="stadium-bg min-h-screen">
+        <SiteHeader />
+        <div className="px-4 py-10">
+          <TeamRegistration
+            defaultEmail={access.email}
+            onDone={() => void access.refetch()}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (access.ready && myTeam && myTeam["approval_status"] !== "APPROVED") {
+    const rejected = myTeam["approval_status"] === "REJECTED";
     return (
       <div className="stadium-bg min-h-screen">
         <SiteHeader />
         <div className="mx-auto max-w-lg px-4 py-20 text-center">
           <ShieldAlert className="mx-auto size-10 text-primary" />
-          <h1 className="mt-3 text-2xl">No team assigned yet</h1>
+          <h1 className="mt-3 text-2xl">
+            {rejected ? "Your team was not approved" : "Waiting for auctioneer approval"}
+          </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            The auctioneer needs to link your account to a team before you can bid.
+            {rejected
+              ? "Please contact the auctioneer for details."
+              : `${myTeam.name} has been submitted. Once the auctioneer approves your team and sets your purse, bidding will unlock here.`}
           </p>
           <Button className="mt-5" asChild>
             <Link to="/live">Watch the live auction</Link>
