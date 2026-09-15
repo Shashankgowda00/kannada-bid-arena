@@ -104,11 +104,12 @@ function AuthPage() {
 
   async function becomeAuctioneer() {
     try {
-      await claim();
-      toast.success("You are now the auctioneer");
-      navigate({ to: "/admin" });
+      const result = await claim();
+      setCreds(result);
+      setEmail(result.email);
+      toast.success("Auctioneer login created");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not claim auctioneer role");
+      toast.error(err instanceof Error ? err.message : "Could not create the auctioneer login");
     }
   }
 
