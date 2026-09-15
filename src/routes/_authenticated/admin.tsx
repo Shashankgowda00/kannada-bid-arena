@@ -299,8 +299,9 @@ function AdminPage() {
           </TabsContent>
 
           {/* ---------------- TEAMS ---------------- */}
-          <TabsContent value="teams" className="mt-4">
-            <TeamsTab teams={live.teams} squadCount={live.squadCount} spent={live.spent} />
+          <TabsContent value="teams" className="mt-4 space-y-4">
+            <PendingTeams teams={live.pendingTeams} />
+            <TeamsTab teams={live.allTeams} squadCount={live.squadCount} spent={live.spent} />
           </TabsContent>
 
           {/* ---------------- OWNERS ---------------- */}
