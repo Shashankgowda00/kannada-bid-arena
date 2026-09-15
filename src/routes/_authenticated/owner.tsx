@@ -9,6 +9,7 @@ import { BidBoard } from "@/components/auction/BidBoard";
 import { TeamsRail } from "@/components/auction/TeamsRail";
 import { ActivityFeed } from "@/components/auction/ActivityFeed";
 import { ResultFlash } from "@/components/auction/ResultFlash";
+import { TeamRegistration } from "@/components/auction/TeamRegistration";
 import { useAuctionLive } from "@/hooks/useAuctionLive";
 import { useAccess } from "@/hooks/useSession";
 import { placeBid } from "@/lib/auction.functions";
