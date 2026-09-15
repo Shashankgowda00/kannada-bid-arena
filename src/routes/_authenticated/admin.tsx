@@ -681,6 +681,7 @@ function TeamsTab({
                 ["name", "Team name"],
                 ["short_name", "Short code"],
                 ["owner_name", "Owner name"],
+                ["owner_email", "Owner email"],
                 ["color", "Team colour (hex)"],
                 ["initial_purse", "Initial purse"],
                 ["max_squad", "Max squad"],
