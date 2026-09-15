@@ -5,7 +5,7 @@ import { Gavel, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
-import { claimFirstAdmin, adminExists, getMyAccess } from "@/lib/auction.functions";
+import { provisionAuctioneer, adminExists, getMyAccess } from "@/lib/auction.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
