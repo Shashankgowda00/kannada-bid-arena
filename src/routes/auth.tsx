@@ -35,8 +35,9 @@ function AuthPage() {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [noAdmin, setNoAdmin] = useState(false);
+  const [creds, setCreds] = useState<{ email: string; password: string } | null>(null);
   const checkAdmin = useServerFn(adminExists);
-  const claim = useServerFn(claimFirstAdmin);
+  const claim = useServerFn(provisionAuctioneer);
   const myAccess = useServerFn(getMyAccess);
 
   useEffect(() => {
