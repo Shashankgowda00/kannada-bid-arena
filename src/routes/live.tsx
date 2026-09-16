@@ -76,6 +76,9 @@ function LivePage() {
             <Button variant="secondary" size="sm" onClick={goFullscreen}>
               <Maximize2 className="size-4" /> Fullscreen
             </Button>
+            <Button variant="secondary" size="sm" asChild>
+              <Link to="/overlay">Stream overlay</Link>
+            </Button>
           </div>
         </div>
 
