@@ -360,6 +360,7 @@ export const adminAction = createServerFn({ method: "POST" })
         });
         await patch({ bidding_open: false, timer_ends_at: null, last_event: "SOLD" });
         await log(admin, context.userId, "SOLD", { player: player.name, team: team.name, price });
+        await advanceQueue(admin, { ...state, current_player_id: player.id }, player.auction_order);
         break;
       }
       case "UNSOLD": {
