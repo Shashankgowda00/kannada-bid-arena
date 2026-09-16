@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as LiveRouteImport } from './routes/live'
+import { Route as OverlayRouteImport } from './routes/overlay'
 import { Route as ResultsRouteImport } from './routes/results'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedOwnerRouteImport } from './routes/_authenticated/owner'
@@ -36,6 +37,11 @@ const LiveRoute = LiveRouteImport.update({
   path: '/live',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OverlayRoute = OverlayRouteImport.update({
+  id: '/overlay',
+  path: '/overlay',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResultsRoute = ResultsRouteImport.update({
   id: '/results',
   path: '/results',
@@ -56,6 +62,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/live': typeof LiveRoute
+  '/overlay': typeof OverlayRoute
   '/results': typeof ResultsRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/owner': typeof AuthenticatedOwnerRoute
@@ -64,6 +71,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/live': typeof LiveRoute
+  '/overlay': typeof OverlayRoute
   '/results': typeof ResultsRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/owner': typeof AuthenticatedOwnerRoute
@@ -74,21 +82,24 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/live': typeof LiveRoute
+  '/overlay': typeof OverlayRoute
   '/results': typeof ResultsRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/owner': typeof AuthenticatedOwnerRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/live' | '/results' | '/admin' | '/owner'
+  fullPaths:
+    '/' | '/auth' | '/live' | '/overlay' | '/results' | '/admin' | '/owner'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/live' | '/results' | '/admin' | '/owner'
+  to: '/' | '/auth' | '/live' | '/overlay' | '/results' | '/admin' | '/owner'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
     | '/live'
+    | '/overlay'
     | '/results'
     | '/_authenticated/admin'
     | '/_authenticated/owner'
@@ -99,6 +110,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   LiveRoute: typeof LiveRoute
+  OverlayRoute: typeof OverlayRoute
   ResultsRoute: typeof ResultsRoute
 }
 
@@ -130,6 +142,13 @@ declare module '@tanstack/react-router' {
       path: '/live'
       fullPath: '/live'
       preLoaderRoute: typeof LiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/overlay': {
+      id: '/overlay'
+      path: '/overlay'
+      fullPath: '/overlay'
+      preLoaderRoute: typeof OverlayRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/results': {
@@ -174,6 +193,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   LiveRoute: LiveRoute,
+  OverlayRoute: OverlayRoute,
   ResultsRoute: ResultsRoute,
 }
 export const routeTree = rootRouteImport
