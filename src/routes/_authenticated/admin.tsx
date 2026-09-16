@@ -507,7 +507,6 @@ function PlayersTab({
                   ["role", "Role"],
                   ["batting_style", "Batting style"],
                   ["bowling_style", "Bowling style"],
-                  ["photo_url", "Photo URL"],
                   ["auction_order", "Auction order"],
                 ].map(([key, label]) => (
                   <div key={key}>
@@ -518,6 +517,48 @@ function PlayersTab({
                     />
                   </div>
                 ))}
+                <div className="sm:col-span-2">
+                  <Label className="text-xs">Player photo (JPG / PNG file)</Label>
+                  <div className="mt-1 flex items-center gap-3">
+                    <span className="flex size-16 items-center justify-center overflow-hidden rounded-lg bg-secondary text-xs text-muted-foreground">
+                      {form["photo_url"] ? (
+                        <img
+                          src={String(form["photo_url"])}
+                          alt="Player photo preview"
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        "No photo"
+                      )}
+                    </span>
+                    <Input
+                      type="file"
+                      accept="image/jpeg,image/jpg,image/png"
+                      className="max-w-xs"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          setForm({ ...form, photo_url: await fileToSquareDataUrl(file, 320) });
+                        } catch (err) {
+                          toast.error(
+                            err instanceof Error ? err.message : "Could not use that photo",
+                          );
+                        }
+                      }}
+                    />
+                    {form["photo_url"] ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setForm({ ...form, photo_url: "" })}
+                      >
+                        Remove
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
               </div>
               <Button onClick={submit}>Save player</Button>
             </DialogContent>
