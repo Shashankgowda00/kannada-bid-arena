@@ -677,8 +677,27 @@ function TeamsTab({
 }) {
   const save = useServerFn(saveTeam);
   const del = useServerFn(deleteTeam);
+  const makeOwner = useServerFn(createTeamOwnerAccount);
   const [form, setForm] = useState<Record<string, unknown>>({ ...emptyTeam });
   const [open, setOpen] = useState(false);
+  const [login, setLogin] = useState<{ team: Team; email: string; password: string } | null>(null);
+  const [savingLogin, setSavingLogin] = useState(false);
+
+  async function saveLogin() {
+    if (!login) return;
+    setSavingLogin(true);
+    try {
+      await makeOwner({
+        data: { teamId: login.team.id, email: login.email, password: login.password },
+      });
+      toast.success(`Login ready for ${login.team.name} — share it with the owner`);
+      setLogin(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not create that login");
+    } finally {
+      setSavingLogin(false);
+    }
+  }
 
   async function submit() {
     try {
