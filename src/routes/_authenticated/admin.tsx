@@ -849,6 +849,38 @@ function TeamsTab({
           </div>
         ))}
       </div>
+
+      <Dialog open={!!login} onOpenChange={(v) => !v && setLogin(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Owner login for {login?.team.name}</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Choose the email and password this team owner will use to sign in. They can only bid —
+            nothing else. Re-entering an existing email resets that owner&apos;s password.
+          </p>
+          <div className="grid gap-3">
+            <div>
+              <Label className="text-xs">Owner email</Label>
+              <Input
+                type="email"
+                value={login?.email ?? ""}
+                onChange={(e) => setLogin(login && { ...login, email: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Password (min 6 characters)</Label>
+              <Input
+                value={login?.password ?? ""}
+                onChange={(e) => setLogin(login && { ...login, password: e.target.value })}
+              />
+            </div>
+          </div>
+          <Button onClick={saveLogin} disabled={savingLogin}>
+            Save owner login
+          </Button>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
