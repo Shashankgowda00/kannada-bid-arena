@@ -38,7 +38,9 @@ import {
   saveTeam,
   setRole,
   reviewTeam,
+  createTeamOwnerAccount,
 } from "@/lib/auction.functions";
+import { fileToSquareDataUrl } from "@/lib/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -505,7 +507,6 @@ function PlayersTab({
                   ["role", "Role"],
                   ["batting_style", "Batting style"],
                   ["bowling_style", "Bowling style"],
-                  ["photo_url", "Photo URL"],
                   ["auction_order", "Auction order"],
                 ].map(([key, label]) => (
                   <div key={key}>
@@ -516,6 +517,48 @@ function PlayersTab({
                     />
                   </div>
                 ))}
+                <div className="sm:col-span-2">
+                  <Label className="text-xs">Player photo (JPG / PNG file)</Label>
+                  <div className="mt-1 flex items-center gap-3">
+                    <span className="flex size-16 items-center justify-center overflow-hidden rounded-lg bg-secondary text-xs text-muted-foreground">
+                      {form["photo_url"] ? (
+                        <img
+                          src={String(form["photo_url"])}
+                          alt="Player photo preview"
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        "No photo"
+                      )}
+                    </span>
+                    <Input
+                      type="file"
+                      accept="image/jpeg,image/jpg,image/png"
+                      className="max-w-xs"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          setForm({ ...form, photo_url: await fileToSquareDataUrl(file, 320) });
+                        } catch (err) {
+                          toast.error(
+                            err instanceof Error ? err.message : "Could not use that photo",
+                          );
+                        }
+                      }}
+                    />
+                    {form["photo_url"] ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setForm({ ...form, photo_url: "" })}
+                      >
+                        Remove
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
               </div>
               <Button onClick={submit}>Save player</Button>
             </DialogContent>
@@ -634,8 +677,27 @@ function TeamsTab({
 }) {
   const save = useServerFn(saveTeam);
   const del = useServerFn(deleteTeam);
+  const makeOwner = useServerFn(createTeamOwnerAccount);
   const [form, setForm] = useState<Record<string, unknown>>({ ...emptyTeam });
   const [open, setOpen] = useState(false);
+  const [login, setLogin] = useState<{ team: Team; email: string; password: string } | null>(null);
+  const [savingLogin, setSavingLogin] = useState(false);
+
+  async function saveLogin() {
+    if (!login) return;
+    setSavingLogin(true);
+    try {
+      await makeOwner({
+        data: { teamId: login.team.id, email: login.email, password: login.password },
+      });
+      toast.success(`Login ready for ${login.team.name} — share it with the owner`);
+      setLogin(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not create that login");
+    } finally {
+      setSavingLogin(false);
+    }
+  }
 
   async function submit() {
     try {
@@ -762,6 +824,15 @@ function TeamsTab({
               </Button>
               <Button
                 size="sm"
+                variant="secondary"
+                onClick={() =>
+                  setLogin({ team: t, email: t.owner_email ?? "", password: "" })
+                }
+              >
+                Owner login
+              </Button>
+              <Button
+                size="sm"
                 variant="destructive"
                 onClick={async () => {
                   try {
@@ -778,6 +849,38 @@ function TeamsTab({
           </div>
         ))}
       </div>
+
+      <Dialog open={!!login} onOpenChange={(v) => !v && setLogin(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Owner login for {login?.team.name}</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Choose the email and password this team owner will use to sign in. They can only bid —
+            nothing else. Re-entering an existing email resets that owner&apos;s password.
+          </p>
+          <div className="grid gap-3">
+            <div>
+              <Label className="text-xs">Owner email</Label>
+              <Input
+                type="email"
+                value={login?.email ?? ""}
+                onChange={(e) => setLogin(login && { ...login, email: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Password (min 6 characters)</Label>
+              <Input
+                value={login?.password ?? ""}
+                onChange={(e) => setLogin(login && { ...login, password: e.target.value })}
+              />
+            </div>
+          </div>
+          <Button onClick={saveLogin} disabled={savingLogin}>
+            Save owner login
+          </Button>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

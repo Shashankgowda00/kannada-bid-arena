@@ -767,3 +767,63 @@ export const provisionAuctioneer = createServerFn({ method: "POST" }).handler(as
   await log(admin, userId!, "AUCTIONEER_PROVISIONED", { email });
   return { email, password };
 });
+
+/** Auctioneer creates (or resets) the email + password login for one team's owner. */
+export const createTeamOwnerAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { teamId: string; email: string; password: string }) => input)
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const admin = await getAdmin();
+    const email = String(data.email ?? "").trim().toLowerCase();
+    const password = String(data.password ?? "");
+    if (!email.includes("@")) throw new Error("Enter a valid email address");
+    if (password.length < 6) throw new Error("Password must be at least 6 characters");
+
+    const { data: team } = await admin
+      .from("teams")
+      .select("*")
+      .eq("id", data.teamId)
+      .maybeSingle();
+    if (!team) throw new Error("Team not found");
+
+    const { data: created, error } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { display_name: team.owner_name ?? `${team.name} owner` },
+    });
+    let userId: string | undefined = created?.user?.id;
+    if (error || !userId) {
+      const { data: listed } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      const found = (listed?.users ?? []).find((u: any) => u.email === email);
+      if (!found) throw new Error(error?.message ?? "Could not create that owner login");
+      userId = found.id;
+      await admin.auth.admin.updateUserById(userId!, { password, email_confirm: true });
+    }
+
+    await admin
+      .from("profiles")
+      .upsert(
+        { id: userId, email, display_name: team.owner_name ?? `${team.name} owner` },
+        { onConflict: "id" },
+      );
+    await admin
+      .from("user_roles")
+      .upsert({ user_id: userId, role: "owner" }, { onConflict: "user_id,role" });
+    // one owner account per team
+    await admin.from("teams").update({ owner_user_id: null }).eq("owner_user_id", userId);
+    const { error: teamErr } = await admin
+      .from("teams")
+      .update({
+        owner_user_id: userId,
+        owner_email: email,
+        approval_status: "APPROVED",
+        active: true,
+        bidding_enabled: true,
+      })
+      .eq("id", data.teamId);
+    if (teamErr) throw new Error(teamErr.message);
+    await log(admin, context.userId, "TEAM_OWNER_ACCOUNT_CREATED", { teamId: data.teamId, email });
+    return { email, password };
+  });

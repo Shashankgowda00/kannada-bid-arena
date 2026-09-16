@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Maximize2, Share2 } from "lucide-react";
 import { toast } from "sonner";
@@ -75,6 +75,9 @@ function LivePage() {
             </Button>
             <Button variant="secondary" size="sm" onClick={goFullscreen}>
               <Maximize2 className="size-4" /> Fullscreen
+            </Button>
+            <Button variant="secondary" size="sm" asChild>
+              <Link to="/overlay">Stream overlay</Link>
             </Button>
           </div>
         </div>
