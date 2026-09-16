@@ -824,6 +824,15 @@ function TeamsTab({
               </Button>
               <Button
                 size="sm"
+                variant="secondary"
+                onClick={() =>
+                  setLogin({ team: t, email: t.owner_email ?? "", password: "" })
+                }
+              >
+                Owner login
+              </Button>
+              <Button
+                size="sm"
                 variant="destructive"
                 onClick={async () => {
                   try {
