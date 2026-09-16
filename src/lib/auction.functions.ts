@@ -202,6 +202,48 @@ async function pickPlayer(admin: any, currentOrder: number | null, dir: 1 | -1) 
   return data?.[0] ?? null;
 }
 
+/**
+ * Auto-advance after a SOLD/UNSOLD call.
+ * 1. next AVAILABLE player after the current auction order
+ * 2. otherwise the first AVAILABLE player from the top (wrap around)
+ * 3. otherwise start a fresh round: every UNSOLD player becomes AVAILABLE again
+ */
+async function advanceQueue(admin: any, state: any, currentOrder: number | null) {
+  const firstAvailable = async (afterOrder: number | null) => {
+    const q = admin
+      .from("players")
+      .select("id")
+      .eq("status", "AVAILABLE")
+      .order("auction_order", { ascending: true })
+      .limit(1);
+    if (afterOrder != null) q.gt("auction_order", afterOrder);
+    const { data } = await q;
+    return data?.[0]?.id ?? null;
+  };
+
+  let nextId: string | null = await firstAvailable(currentOrder);
+  if (!nextId) nextId = await firstAvailable(null);
+
+  if (!nextId) {
+    const { data: unsold } = await admin
+      .from("players")
+      .select("id")
+      .eq("status", "UNSOLD")
+      .order("auction_order", { ascending: true });
+    if (unsold?.length) {
+      await admin.from("players").update({ status: "AVAILABLE" }).eq("status", "UNSOLD");
+      nextId = unsold[0].id as string;
+      await admin
+        .from("auction_state")
+        .update({ last_event: "UNSOLD_ROUND", updated_at: new Date().toISOString() })
+        .eq("id", 1);
+    }
+  }
+
+  await setCurrentPlayer(admin, nextId, state);
+  return nextId;
+}
+
 async function setCurrentPlayer(admin: any, playerId: string | null, state: any) {
   if (state.current_player_id && state.current_player_id !== playerId) {
     await admin
@@ -318,6 +360,7 @@ export const adminAction = createServerFn({ method: "POST" })
         });
         await patch({ bidding_open: false, timer_ends_at: null, last_event: "SOLD" });
         await log(admin, context.userId, "SOLD", { player: player.name, team: team.name, price });
+        await advanceQueue(admin, { ...state, current_player_id: player.id }, player.auction_order);
         break;
       }
       case "UNSOLD": {
@@ -338,6 +381,7 @@ export const adminAction = createServerFn({ method: "POST" })
         });
         await patch({ bidding_open: false, timer_ends_at: null, last_event: "UNSOLD" });
         await log(admin, context.userId, "UNSOLD", { player: player.name });
+        await advanceQueue(admin, { ...state, current_player_id: player.id }, player.auction_order);
         break;
       }
       case "NEXT":
