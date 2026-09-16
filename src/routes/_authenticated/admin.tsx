@@ -38,7 +38,9 @@ import {
   saveTeam,
   setRole,
   reviewTeam,
+  createTeamOwnerAccount,
 } from "@/lib/auction.functions";
+import { fileToSquareDataUrl } from "@/lib/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
