@@ -1066,16 +1066,7 @@ function PendingTeams({ teams }: { teams: Team[] }) {
         {teams.map((t) => (
           <div key={t.id} className="rounded-xl border border-border/60 bg-secondary/40 p-4">
             <div className="flex items-center gap-3">
-              <span
-                className="display flex size-12 items-center justify-center overflow-hidden rounded-lg text-background"
-                style={{ backgroundColor: t.color }}
-              >
-                {t.logo_url ? (
-                  <img src={t.logo_url} alt={`${t.name} logo`} className="size-full object-cover" />
-                ) : (
-                  (t.short_name ?? t.name.slice(0, 3)).toUpperCase()
-                )}
-              </span>
+              <TeamLogo team={t} className="size-12" />
               <div>
                 <p className="font-semibold">{t.name}</p>
                 <p className="text-xs text-muted-foreground">
