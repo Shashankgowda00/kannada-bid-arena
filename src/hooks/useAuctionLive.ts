@@ -50,6 +50,7 @@ export type AuctionState = {
   bidding_open: boolean;
   auto_extend: boolean;
   last_event: string | null;
+  auction_round: number;
   updated_at: string;
 };
 
