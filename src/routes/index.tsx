@@ -4,6 +4,7 @@ import { SiteHeader } from "@/components/auction/SiteHeader";
 import { useAuctionLive } from "@/hooks/useAuctionLive";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
+import { TeamLogo } from "@/components/auction/TeamLogo";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -78,12 +79,7 @@ function Home() {
           {live.teams.map((t) => (
             <div key={t.id} className="glass rounded-2xl p-5">
               <div className="flex items-center gap-3">
-                <span
-                  className="display flex size-12 items-center justify-center rounded-xl text-background"
-                  style={{ backgroundColor: t.color }}
-                >
-                  {t.short_name ?? t.name.slice(0, 3).toUpperCase()}
-                </span>
+                <TeamLogo team={t} className="size-12 rounded-xl" />
                 <div>
                   <p className="font-semibold">{t.name}</p>
                   <p className="text-xs text-muted-foreground">{t.owner_name ?? "Owner TBA"}</p>

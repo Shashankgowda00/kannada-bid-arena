@@ -23,7 +23,6 @@ export function TeamRegistration({
   const [shortName, setShortName] = useState("");
   const [ownerName, setOwnerName] = useState(defaultName ?? "");
   const [email, setEmail] = useState(defaultEmail ?? "");
-  const [color, setColor] = useState("#c9a227");
   const [logo, setLogo] = useState<string>("");
   const [busy, setBusy] = useState(false);
 
@@ -47,7 +46,6 @@ export function TeamRegistration({
           owner_name: ownerName,
           owner_email: email,
           logo_url: logo,
-          color,
         },
       });
       toast.success("Team submitted — waiting for the auctioneer to approve it");
@@ -69,10 +67,7 @@ export function TeamRegistration({
       </p>
 
       <div className="mt-5 flex items-center gap-4">
-        <span
-          className="display flex size-20 items-center justify-center overflow-hidden rounded-2xl text-background"
-          style={{ backgroundColor: color }}
-        >
+        <span className="display flex size-20 items-center justify-center overflow-hidden rounded-2xl border border-border bg-secondary text-muted-foreground">
           {logo ? (
             <img src={logo} alt="Team logo preview" className="size-full object-cover" />
           ) : (
@@ -83,7 +78,7 @@ export function TeamRegistration({
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/jpg,image/png"
             className="hidden"
             onChange={(e) => pickLogo(e.target.files?.[0])}
           />
@@ -107,16 +102,6 @@ export function TeamRegistration({
             placeholder="KAR"
             value={shortName}
             onChange={(e) => setShortName(e.target.value)}
-          />
-        </div>
-        <div>
-          <Label htmlFor="tcolor">Team colour</Label>
-          <Input
-            id="tcolor"
-            type="color"
-            className="h-10 p-1"
-            value={color}
-            onChange={(e) => setColor(e.target.value)}
           />
         </div>
         <div>

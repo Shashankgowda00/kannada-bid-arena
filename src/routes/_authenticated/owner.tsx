@@ -15,6 +15,7 @@ import { useAccess } from "@/hooks/useSession";
 import { placeBid } from "@/lib/auction.functions";
 import { Button } from "@/components/ui/button";
 import { formatMoney, formatTime } from "@/lib/format";
+import { TeamLogo } from "@/components/auction/TeamLogo";
 
 export const Route = createFileRoute("/_authenticated/owner")({
   component: OwnerDashboard,
@@ -129,12 +130,7 @@ function OwnerDashboard() {
       <main className="mx-auto max-w-7xl px-4 py-6">
         {team && (
           <div className="glass mb-5 flex flex-wrap items-center gap-4 rounded-2xl p-5">
-            <span
-              className="display flex size-14 items-center justify-center rounded-xl text-lg text-background"
-              style={{ backgroundColor: team.color }}
-            >
-              {team.short_name ?? team.name.slice(0, 3).toUpperCase()}
-            </span>
+            <TeamLogo team={team} className="size-14 rounded-xl" />
             <div className="mr-auto">
               <h1 className="text-2xl leading-tight">{team.name}</h1>
               <p className="text-sm text-muted-foreground">Owner: {team.owner_name ?? "—"}</p>

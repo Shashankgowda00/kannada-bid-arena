@@ -2,6 +2,7 @@ import { Gavel, Timer as TimerIcon, TrendingUp } from "lucide-react";
 import type { AuctionState, Player, Team } from "@/hooks/useAuctionLive";
 import { useCountdown } from "@/hooks/useAuctionLive";
 import { formatMoney } from "@/lib/format";
+import { TeamLogo } from "@/components/auction/TeamLogo";
 
 export function BidBoard({
   state,
@@ -43,10 +44,7 @@ export function BidBoard({
         <p className="mt-2 text-sm text-muted-foreground">
           {leadingTeam ? (
             <span className="inline-flex items-center gap-2">
-              <span
-                className="inline-block size-3 rounded-full"
-                style={{ backgroundColor: leadingTeam.color }}
-              />
+              <TeamLogo team={leadingTeam} className="size-7" />
               <span className="font-semibold text-foreground">{leadingTeam.name}</span> leads
             </span>
           ) : (
