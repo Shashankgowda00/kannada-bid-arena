@@ -58,6 +58,35 @@ function AuthPage() {
     }
   }
 
+  async function verify(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        email,
+        token: code.trim(),
+        type: "email",
+      });
+      if (error) throw error;
+      toast.success("Email verified — you're signed in");
+      await routeAfterLogin();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "That code did not work");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resendCode() {
+    try {
+      const { error } = await supabase.auth.resend({ type: "signup", email });
+      if (error) throw error;
+      toast.success("A new code is on its way");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not send a new code");
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
