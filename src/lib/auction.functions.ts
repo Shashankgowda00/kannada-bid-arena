@@ -235,7 +235,11 @@ async function advanceQueue(admin: any, state: any, currentOrder: number | null)
       nextId = unsold[0].id as string;
       await admin
         .from("auction_state")
-        .update({ last_event: "UNSOLD_ROUND", updated_at: new Date().toISOString() })
+        .update({
+          last_event: "UNSOLD_ROUND",
+          auction_round: Number(state?.auction_round ?? 1) + 1,
+          updated_at: new Date().toISOString(),
+        })
         .eq("id", 1);
     }
   }
@@ -481,6 +485,7 @@ export const adminAction = createServerFn({ method: "POST" })
           .neq("id", "00000000-0000-0000-0000-000000000000");
         await patch({
           status: "IDLE",
+          auction_round: 1,
           current_player_id: null,
           current_bid: null,
           current_bid_team_id: null,
