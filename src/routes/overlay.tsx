@@ -45,7 +45,12 @@ function OverlayPage() {
           </div>
 
           <div className="min-w-48">
-            <p className="text-xs tracking-[0.3em] text-primary">ON THE BLOCK</p>
+            <p className="text-xs tracking-[0.3em] text-primary">
+              ON THE BLOCK ·{" "}
+              {(state?.auction_round ?? 1) > 1
+                ? `RE-AUCTION ROUND ${(state?.auction_round ?? 1) - 1}`
+                : "ROUND 1"}
+            </p>
             <p className="display text-3xl leading-tight">{player?.name ?? "Waiting…"}</p>
             <p className="text-sm text-muted-foreground">
               {player ? `${player.category} · base ${formatMoney(player.base_price)}` : "Auction idle"}
