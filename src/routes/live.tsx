@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Maximize2, Share2 } from "lucide-react";
+import { Maximize2, RotateCcw, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/auction/SiteHeader";
 import { PlayerSpotlight } from "@/components/auction/PlayerSpotlight";
