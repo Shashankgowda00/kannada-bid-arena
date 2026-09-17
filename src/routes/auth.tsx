@@ -102,8 +102,9 @@ function AuthPage() {
         });
         if (error) throw error;
         if (!data.session) {
-          toast.success("Account created — check your email to confirm, then sign in.");
-          setMode("signin");
+          toast.success("Account created — enter the verification code we emailed you.");
+          setCode("");
+          setMode("verify");
           return;
         }
         await routeAfterLogin();
