@@ -24,6 +24,7 @@ import { BidBoard } from "@/components/auction/BidBoard";
 import { TeamsRail } from "@/components/auction/TeamsRail";
 import { ActivityFeed } from "@/components/auction/ActivityFeed";
 import { ResultFlash } from "@/components/auction/ResultFlash";
+import { TeamLogo } from "@/components/auction/TeamLogo";
 import { useAuctionLive, type Player, type Team } from "@/hooks/useAuctionLive";
 import { useAccess } from "@/hooks/useSession";
 import {
@@ -659,7 +660,6 @@ const emptyTeam = {
   name: "",
   short_name: "",
   owner_name: "",
-  color: "#d4af37",
   initial_purse: 10000000,
   max_squad: 8,
   min_squad: 5,
@@ -744,7 +744,6 @@ function TeamsTab({
                 ["short_name", "Short code"],
                 ["owner_name", "Owner name"],
                 ["owner_email", "Owner email"],
-                ["color", "Team colour (hex)"],
                 ["initial_purse", "Initial purse"],
                 ["max_squad", "Max squad"],
                 ["min_squad", "Min squad"],
@@ -808,12 +807,7 @@ function TeamsTab({
         {teams.map((t) => (
           <div key={t.id} className="rounded-xl border border-border/60 bg-secondary/40 p-4">
             <div className="flex items-center gap-3">
-              <span
-                className="display flex size-10 items-center justify-center rounded-lg text-background"
-                style={{ backgroundColor: t.color }}
-              >
-                {t.short_name ?? t.name.slice(0, 3).toUpperCase()}
-              </span>
+              <TeamLogo team={t} className="size-10" />
               <div className="mr-auto">
                 <p className="font-semibold">{t.name}</p>
                 <p className="text-xs text-muted-foreground">{t.owner_name ?? "No owner"}</p>
@@ -851,7 +845,6 @@ function TeamsTab({
                     short_name: t.short_name ?? "",
                     owner_name: t.owner_name ?? "",
                     owner_email: t.owner_email ?? "",
-                    color: t.color,
                     initial_purse: t.initial_purse,
                     max_squad: t.max_squad,
                     min_squad: t.min_squad,

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatMoney, formatTime } from "@/lib/format";
 import { downloadCsv } from "@/lib/csv";
+import { TeamLogo } from "@/components/auction/TeamLogo";
 
 export const Route = createFileRoute("/results")({
   head: () => ({
@@ -119,7 +120,8 @@ function ResultsPage() {
                 key={t.id}
                 className="flex items-center justify-between rounded-xl border border-border/60 bg-secondary/40 p-3"
               >
-                <div>
+                <TeamLogo team={t} className="size-10" />
+                <div className="min-w-0 flex-1">
                   <p className="font-semibold">{t.name}</p>
                   <p className="text-xs text-muted-foreground">
                     {live.squadCount(t.id)}/{t.max_squad} players · spent{" "}

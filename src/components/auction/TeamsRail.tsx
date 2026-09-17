@@ -1,5 +1,6 @@
 import type { Team } from "@/hooks/useAuctionLive";
-import { formatMoney, initials } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
+import { TeamLogo } from "@/components/auction/TeamLogo";
 
 export function TeamsRail({
   teams,
@@ -31,12 +32,7 @@ export function TeamsRail({
               } ${team.active ? "" : "opacity-50"}`}
             >
               <div className="flex items-center gap-2">
-                <span
-                  className="display flex size-8 shrink-0 items-center justify-center rounded-lg text-xs text-background"
-                  style={{ backgroundColor: team.color }}
-                >
-                  {team.short_name ?? initials(team.name)}
-                </span>
+                <TeamLogo team={team} className="size-8" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{team.name}</p>
                   <p className="text-xs text-muted-foreground">
@@ -49,8 +45,8 @@ export function TeamsRail({
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-background/60">
                 <div
-                  className="h-full rounded-full"
-                  style={{ width: `${pct}%`, backgroundColor: team.color }}
+                  className="h-full rounded-full bg-primary"
+                  style={{ width: `${pct}%` }}
                 />
               </div>
               {!team.bidding_enabled && (

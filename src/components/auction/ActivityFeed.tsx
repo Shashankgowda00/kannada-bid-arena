@@ -1,5 +1,6 @@
 import type { Bid, Player, Result, Team } from "@/hooks/useAuctionLive";
 import { formatMoney, formatTime } from "@/lib/format";
+import { TeamLogo } from "@/components/auction/TeamLogo";
 
 export function ActivityFeed({
   bids,
@@ -25,10 +26,7 @@ export function ActivityFeed({
                 className="flex items-center justify-between rounded-lg border border-border/60 bg-secondary/40 px-3 py-2 text-sm"
               >
                 <span className="flex items-center gap-2">
-                  <span
-                    className="size-2.5 rounded-full"
-                    style={{ backgroundColor: team?.color ?? "#888" }}
-                  />
+                  <TeamLogo team={team} className="size-7" />
                   <span className="font-medium">{team?.name ?? "Team"}</span>
                   <span className="text-muted-foreground">
                     · {playerById(b.player_id)?.name ?? "Player"}

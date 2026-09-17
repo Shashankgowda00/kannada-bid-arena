@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Gavel, XCircle } from "lucide-react";
 import type { Player, Result, Team } from "@/hooks/useAuctionLive";
 import { formatMoney } from "@/lib/format";
+import { TeamLogo } from "@/components/auction/TeamLogo";
 
 /** Full-screen SOLD / UNSOLD flash, triggered whenever a new result lands. */
 export function ResultFlash({
@@ -51,27 +52,11 @@ export function ResultFlash({
             <p className="display gold-text mt-3 text-5xl sm:text-7xl">SOLD!</p>
             <p className="display mt-2 text-3xl sm:text-4xl">{player?.name ?? "Player"}</p>
 
-            <div
-              className="glass mx-auto mt-5 flex items-center justify-center gap-4 rounded-2xl border p-5"
-              style={{ borderColor: team?.color ?? undefined }}
-            >
-              <span
-                className="display flex size-16 items-center justify-center overflow-hidden rounded-xl text-background"
-                style={{ backgroundColor: team?.color ?? "#c9a227" }}
-              >
-                {team?.logo_url ? (
-                  <img
-                    src={team.logo_url}
-                    alt={`${team.name} logo`}
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  (team?.short_name ?? team?.name?.slice(0, 3) ?? "TBD").toUpperCase()
-                )}
-              </span>
+            <div className="glass mx-auto mt-5 flex items-center justify-center gap-4 rounded-2xl border border-primary/50 p-5">
+              <TeamLogo team={team} className="size-16 rounded-xl" />
               <div className="text-left">
                 <p className="text-xs tracking-[0.3em] text-muted-foreground">SOLD TO</p>
-                <p className="display text-3xl sm:text-4xl" style={{ color: team?.color }}>
+                <p className="display text-3xl sm:text-4xl">
                   {team?.name ?? "Team"}
                 </p>
                 <p className="display gold-text text-2xl">{formatMoney(shown.final_price)}</p>

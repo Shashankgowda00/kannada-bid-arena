@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useAuctionLive, useCountdown } from "@/hooks/useAuctionLive";
 import { formatMoney } from "@/lib/format";
+import { TeamLogo } from "@/components/auction/TeamLogo";
 
 export const Route = createFileRoute("/overlay")({
   head: () => ({
@@ -67,10 +68,7 @@ function OverlayPage() {
             <p className="mt-1 text-sm">
               {team ? (
                 <span className="inline-flex items-center gap-2">
-                  <span
-                    className="inline-block size-3 rounded-full"
-                    style={{ backgroundColor: team.color }}
-                  />
+                  <TeamLogo team={team} className="size-8" />
                   <span className="font-semibold">{team.name}</span>
                 </span>
               ) : (
