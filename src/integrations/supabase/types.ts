@@ -61,6 +61,7 @@ export type Database = {
       }
       auction_state: {
         Row: {
+          auction_round: number
           auto_extend: boolean
           bid_increment: number
           bidding_open: boolean
@@ -76,6 +77,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          auction_round?: number
           auto_extend?: boolean
           bid_increment?: number
           bidding_open?: boolean
@@ -91,6 +93,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          auction_round?: number
           auto_extend?: boolean
           bid_increment?: number
           bidding_open?: boolean

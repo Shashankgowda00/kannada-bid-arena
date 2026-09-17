@@ -29,7 +29,8 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "verify">("signin");
+  const [code, setCode] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -57,6 +58,35 @@ function AuthPage() {
     }
   }
 
+  async function verify(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        email,
+        token: code.trim(),
+        type: "email",
+      });
+      if (error) throw error;
+      toast.success("Email verified — you're signed in");
+      await routeAfterLogin();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "That code did not work");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resendCode() {
+    try {
+      const { error } = await supabase.auth.resend({ type: "signup", email });
+      if (error) throw error;
+      toast.success("A new code is on its way");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not send a new code");
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -72,8 +102,9 @@ function AuthPage() {
         });
         if (error) throw error;
         if (!data.session) {
-          toast.success("Account created — check your email to confirm, then sign in.");
-          setMode("signin");
+          toast.success("Account created — enter the verification code we emailed you.");
+          setCode("");
+          setMode("verify");
           return;
         }
         await routeAfterLogin();
@@ -122,57 +153,105 @@ function AuthPage() {
             KGPL <span className="gold-text">AUCTION</span>
           </h1>
           <p className="text-sm text-muted-foreground">
-            {mode === "signin" ? "Auctioneer & team owner sign in" : "Create your account"}
+            {mode === "signin"
+              ? "Auctioneer & team owner sign in"
+              : mode === "signup"
+                ? "Create your account"
+                : "Verify your email"}
           </p>
         </div>
 
-        <form onSubmit={submit} className="space-y-4">
-          {mode === "signup" && (
+        {mode === "verify" ? (
+          <form onSubmit={verify} className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              We emailed a verification code to <span className="text-foreground">{email}</span>.
+              Enter it below to finish creating your account and sign in.
+            </p>
             <div>
-              <Label htmlFor="name">Your name</Label>
-              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
+              <Label htmlFor="code">Verification code</Label>
+              <Input
+                id="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                required
+                placeholder="123456"
+                className="text-center text-lg tracking-[0.4em]"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
             </div>
-          )}
-          <div>
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-          <Button type="submit" className="w-full" disabled={busy}>
-            {busy && <Loader2 className="size-4 animate-spin" />}
-            {mode === "signin" ? "Sign in" : "Create account"}
-          </Button>
-        </form>
+            <Button type="submit" className="w-full" disabled={busy}>
+              {busy && <Loader2 className="size-4 animate-spin" />}
+              Verify & sign in
+            </Button>
+            <div className="flex justify-between text-sm">
+              <button
+                type="button"
+                className="text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+                onClick={resendCode}
+              >
+                Send a new code
+              </button>
+              <button
+                type="button"
+                className="text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+                onClick={() => setMode("signin")}
+              >
+                Back to sign in
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <form onSubmit={submit} className="space-y-4">
+              {mode === "signup" && (
+                <div>
+                  <Label htmlFor="name">Your name</Label>
+                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
+                </div>
+              )}
+              <div>
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+              <Button type="submit" className="w-full" disabled={busy}>
+                {busy && <Loader2 className="size-4 animate-spin" />}
+                {mode === "signin" ? "Sign in" : "Create account"}
+              </Button>
+            </form>
 
-        <Button variant="secondary" className="mt-3 w-full" onClick={google}>
-          Continue with Google
-        </Button>
+            <Button variant="secondary" className="mt-3 w-full" onClick={google}>
+              Continue with Google
+            </Button>
 
-        <button
-          type="button"
-          className="mt-4 w-full text-sm text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
-          onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
-        >
-          {mode === "signin"
-            ? "Need an account? Create one"
-            : "Already registered? Sign in instead"}
-        </button>
+            <button
+              type="button"
+              className="mt-4 w-full text-sm text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+              onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
+            >
+              {mode === "signin"
+                ? "Need an account? Create one"
+                : "Already registered? Sign in instead"}
+            </button>
+          </>
+        )}
 
         {(noAdmin || creds) && (
           <div className="mt-6 rounded-xl border border-primary/40 bg-primary/10 p-4 text-sm">

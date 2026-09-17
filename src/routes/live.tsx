@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Maximize2, Share2 } from "lucide-react";
+import { Maximize2, RotateCcw, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/auction/SiteHeader";
 import { PlayerSpotlight } from "@/components/auction/PlayerSpotlight";
@@ -65,6 +65,7 @@ function LivePage() {
             <h1 className="text-3xl sm:text-4xl">
               {live.state?.tournament_name ?? "Kannada Gamers Premier League"}
             </h1>
+            <RoundBadge round={live.state?.auction_round ?? 1} />
           </div>
           <div className="flex gap-2">
             <Button variant="secondary" size="sm" onClick={share}>
@@ -134,6 +135,22 @@ function LivePage() {
         </div>
       </main>
     </div>
+  );
+}
+
+function RoundBadge({ round }: { round: number }) {
+  const reauction = round > 1;
+  return (
+    <span
+      className={`mt-2 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold tracking-wide ${
+        reauction
+          ? "border-destructive/60 bg-destructive/15 text-destructive"
+          : "border-primary/60 bg-primary/15 text-primary"
+      }`}
+    >
+      <RotateCcw className="size-3.5" />
+      {reauction ? `RE-AUCTION ROUND ${round - 1}` : "ROUND 1 — FIRST CALL"}
+    </span>
   );
 }
 

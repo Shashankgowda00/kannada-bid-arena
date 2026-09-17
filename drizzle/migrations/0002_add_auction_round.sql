@@ -1,0 +1,1 @@
+ALTER TABLE public.auction_state ADD COLUMN IF NOT EXISTS auction_round integer NOT NULL DEFAULT 1;
