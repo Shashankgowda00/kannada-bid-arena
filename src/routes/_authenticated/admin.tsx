@@ -748,7 +748,6 @@ function TeamsTab({
                 ["initial_purse", "Initial purse"],
                 ["max_squad", "Max squad"],
                 ["min_squad", "Min squad"],
-                ["logo_url", "Logo URL"],
               ].map(([key, label]) => (
                 <div key={key}>
                   <Label className="text-xs">{label}</Label>
@@ -758,6 +757,47 @@ function TeamsTab({
                   />
                 </div>
               ))}
+              <div className="sm:col-span-2">
+                <Label className="text-xs">Team logo (JPG / PNG file)</Label>
+                <div className="mt-1 flex items-center gap-3">
+                  <span className="flex size-16 items-center justify-center overflow-hidden rounded-xl bg-secondary text-xs text-muted-foreground">
+                    {form["logo_url"] ? (
+                      <img
+                        src={String(form["logo_url"])}
+                        alt="Team logo preview"
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      "No logo"
+                    )}
+                  </span>
+                  <Input
+                    type="file"
+                    accept="image/jpeg,image/jpg,image/png"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        setForm({ ...form, logo_url: await fileToSquareDataUrl(file, 256) });
+                      } catch (err) {
+                        toast.error(
+                          err instanceof Error ? err.message : "Could not use that photo",
+                        );
+                      }
+                    }}
+                  />
+                  {form["logo_url"] ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setForm({ ...form, logo_url: "" })}
+                    >
+                      Remove
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
             </div>
             <Button onClick={submit}>Save team</Button>
           </DialogContent>
