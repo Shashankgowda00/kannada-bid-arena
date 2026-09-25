@@ -43,7 +43,7 @@ export const generateAuctionSummary = createServerFn({ method: "POST" })
         .map((p: any) => `${p.name} → ${teamName.get(p.sold_team_id)} ₹${p.sold_price}`),
     };
 
-    const apiKey = process.env.LOVABLE_API_KEY;
+    const apiKey = process.env['LOVABLE_API_KEY'];
     if (!apiKey) throw new Error("AI is not configured");
     const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
       method: "POST",
