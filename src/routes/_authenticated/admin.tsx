@@ -41,6 +41,9 @@ import {
   reviewTeam,
   createTeamOwnerAccount,
 } from "@/lib/auction.functions";
+import { generateAuctionSummary } from "@/lib/report.functions";
+import { downloadAuctionPdf } from "@/lib/pdf-report";
+import { Textarea } from "@/components/ui/textarea";
 import { fileToSquareDataUrl } from "@/lib/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -121,6 +124,7 @@ function AdminPage() {
             <TabsTrigger value="teams">Teams</TabsTrigger>
             <TabsTrigger value="accounts">Owners</TabsTrigger>
             <TabsTrigger value="logs">Audit</TabsTrigger>
+            <TabsTrigger value="report">Report</TabsTrigger>
           </TabsList>
 
           {/* ---------------- AUCTION CONTROL ---------------- */}
@@ -213,8 +217,44 @@ function AdminPage() {
                   />
                 </div>
 
+                <div className="glass rounded-2xl p-4">
+                  <p className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">
+                    Bid increment: <span className="font-semibold text-primary">{formatMoney(state?.bid_increment)}</span>
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {[10000, 25000, 50000, 100000, 500000].map((amt) => (
+                      <Button
+                        key={amt}
+                        size="sm"
+                        variant="secondary"
+                        disabled={busy === "SET_INCREMENT"}
+                        onClick={() =>
+                          run(
+                            "SET_INCREMENT",
+                            { value: Number(state?.bid_increment ?? 0) + amt },
+                            "Increment increased",
+                          )
+                        }
+                      >
+                        + {formatMoney(amt)}
+                      </Button>
+                    ))}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy === "SET_INCREMENT"}
+                      onClick={() =>
+                        run("SET_INCREMENT", { value: Number(state?.bid_increment ?? 0) * 2 }, "Increment doubled")
+                      }
+                    >
+                      × 2
+                    </Button>
+                  </div>
+                </div>
+
                 <div className="glass grid gap-3 rounded-2xl p-4 sm:grid-cols-3">
                   <NumberSetting
+                    key={`inc-${state?.bid_increment}`}
                     label="Bid increment"
                     value={Number(state?.bid_increment ?? 0)}
                     onSave={(v) => run("SET_INCREMENT", { value: v }, "Increment updated")}
@@ -316,6 +356,11 @@ function AdminPage() {
           {/* ---------------- AUDIT ---------------- */}
           <TabsContent value="logs" className="mt-4">
             <AuditTab />
+          </TabsContent>
+
+          {/* ---------------- REPORT ---------------- */}
+          <TabsContent value="report" className="mt-4">
+            <ReportTab live={live} />
           </TabsContent>
         </Tabs>
       </main>
@@ -1093,6 +1138,78 @@ function PendingTeams({ teams }: { teams: Team[] }) {
             </div>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------ Report ------------------------------ */
+
+function ReportTab({ live }: { live: ReturnType<typeof useAuctionLive> }) {
+  const summarize = useServerFn(generateAuctionSummary);
+  const [notes, setNotes] = useState("");
+  const [summary, setSummary] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+
+  async function makeSummary() {
+    setLoading(true);
+    try {
+      const r = await summarize({ data: { notes } });
+      setSummary(r.summary);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Summary failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function pdf() {
+    setPdfBusy(true);
+    try {
+      await downloadAuctionPdf({
+        state: live.state,
+        teams: live.teams,
+        players: live.players,
+        results: live.results,
+        bids: live.bids,
+        summary,
+      });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "PDF failed");
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <div className="glass space-y-3 rounded-2xl p-4">
+        <p className="text-xs tracking-[0.2em] text-muted-foreground">AUCTIONEER NOTES</p>
+        <Textarea
+          rows={8}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Key moments, bidding wars, surprises…"
+        />
+        <Button onClick={makeSummary} disabled={loading}>
+          {loading ? "Writing summary…" : "Generate AI summary"}
+        </Button>
+      </div>
+      <div className="glass space-y-3 rounded-2xl p-4">
+        <p className="text-xs tracking-[0.2em] text-muted-foreground">POST-AUCTION SUMMARY</p>
+        <Textarea
+          rows={10}
+          value={summary}
+          onChange={(e) => setSummary(e.target.value)}
+          placeholder="Your summary will appear here — you can edit it."
+        />
+        <Button variant="secondary" onClick={pdf} disabled={pdfBusy}>
+          {pdfBusy ? "Preparing PDF…" : "Download PDF report"}
+        </Button>
+        <p className="text-xs text-muted-foreground">
+          Includes team rosters, final purses, player prices, every bid and result, and the summary above.
+        </p>
       </div>
     </div>
   );
