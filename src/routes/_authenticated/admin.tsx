@@ -41,6 +41,9 @@ import {
   reviewTeam,
   createTeamOwnerAccount,
 } from "@/lib/auction.functions";
+import { generateAuctionSummary } from "@/lib/report.functions";
+import { downloadAuctionPdf } from "@/lib/pdf-report";
+import { Textarea } from "@/components/ui/textarea";
 import { fileToSquareDataUrl } from "@/lib/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -121,6 +124,7 @@ function AdminPage() {
             <TabsTrigger value="teams">Teams</TabsTrigger>
             <TabsTrigger value="accounts">Owners</TabsTrigger>
             <TabsTrigger value="logs">Audit</TabsTrigger>
+            <TabsTrigger value="report">Report</TabsTrigger>
           </TabsList>
 
           {/* ---------------- AUCTION CONTROL ---------------- */}
@@ -213,8 +217,44 @@ function AdminPage() {
                   />
                 </div>
 
+                <div className="glass rounded-2xl p-4">
+                  <p className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">
+                    Bid increment: <span className="font-semibold text-primary">{formatMoney(state?.bid_increment)}</span>
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {[10000, 25000, 50000, 100000, 500000].map((amt) => (
+                      <Button
+                        key={amt}
+                        size="sm"
+                        variant="secondary"
+                        disabled={busy === "SET_INCREMENT"}
+                        onClick={() =>
+                          run(
+                            "SET_INCREMENT",
+                            { value: Number(state?.bid_increment ?? 0) + amt },
+                            "Increment increased",
+                          )
+                        }
+                      >
+                        + {formatMoney(amt)}
+                      </Button>
+                    ))}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy === "SET_INCREMENT"}
+                      onClick={() =>
+                        run("SET_INCREMENT", { value: Number(state?.bid_increment ?? 0) * 2 }, "Increment doubled")
+                      }
+                    >
+                      × 2
+                    </Button>
+                  </div>
+                </div>
+
                 <div className="glass grid gap-3 rounded-2xl p-4 sm:grid-cols-3">
                   <NumberSetting
+                    key={`inc-${state?.bid_increment}`}
                     label="Bid increment"
                     value={Number(state?.bid_increment ?? 0)}
                     onSave={(v) => run("SET_INCREMENT", { value: v }, "Increment updated")}
@@ -316,6 +356,11 @@ function AdminPage() {
           {/* ---------------- AUDIT ---------------- */}
           <TabsContent value="logs" className="mt-4">
             <AuditTab />
+          </TabsContent>
+
+          {/* ---------------- REPORT ---------------- */}
+          <TabsContent value="report" className="mt-4">
+            <ReportTab live={live} />
           </TabsContent>
         </Tabs>
       </main>
