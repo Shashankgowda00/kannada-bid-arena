@@ -1142,3 +1142,75 @@ function PendingTeams({ teams }: { teams: Team[] }) {
     </div>
   );
 }
+
+/* ------------------------------ Report ------------------------------ */
+
+function ReportTab({ live }: { live: ReturnType<typeof useAuctionLive> }) {
+  const summarize = useServerFn(generateAuctionSummary);
+  const [notes, setNotes] = useState("");
+  const [summary, setSummary] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+
+  async function makeSummary() {
+    setLoading(true);
+    try {
+      const r = await summarize({ data: { notes } });
+      setSummary(r.summary);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Summary failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function pdf() {
+    setPdfBusy(true);
+    try {
+      await downloadAuctionPdf({
+        state: live.state,
+        teams: live.teams,
+        players: live.players,
+        results: live.results,
+        bids: live.bids,
+        summary,
+      });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "PDF failed");
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <div className="glass space-y-3 rounded-2xl p-4">
+        <p className="text-xs tracking-[0.2em] text-muted-foreground">AUCTIONEER NOTES</p>
+        <Textarea
+          rows={8}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Key moments, bidding wars, surprises…"
+        />
+        <Button onClick={makeSummary} disabled={loading}>
+          {loading ? "Writing summary…" : "Generate AI summary"}
+        </Button>
+      </div>
+      <div className="glass space-y-3 rounded-2xl p-4">
+        <p className="text-xs tracking-[0.2em] text-muted-foreground">POST-AUCTION SUMMARY</p>
+        <Textarea
+          rows={10}
+          value={summary}
+          onChange={(e) => setSummary(e.target.value)}
+          placeholder="Your summary will appear here — you can edit it."
+        />
+        <Button variant="secondary" onClick={pdf} disabled={pdfBusy}>
+          {pdfBusy ? "Preparing PDF…" : "Download PDF report"}
+        </Button>
+        <p className="text-xs text-muted-foreground">
+          Includes team rosters, final purses, player prices, every bid and result, and the summary above.
+        </p>
+      </div>
+    </div>
+  );
+}
