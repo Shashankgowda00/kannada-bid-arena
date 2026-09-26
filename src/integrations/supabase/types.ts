@@ -21,6 +21,7 @@ export type Database = {
           created_by: string
           id: string
           notes: string
+          report_data: Json
           summary: string
           tournament_name: string
           updated_at: string
@@ -31,6 +32,7 @@ export type Database = {
           created_by: string
           id?: string
           notes?: string
+          report_data?: Json
           summary?: string
           tournament_name: string
           updated_at?: string
@@ -41,6 +43,7 @@ export type Database = {
           created_by?: string
           id?: string
           notes?: string
+          report_data?: Json
           summary?: string
           tournament_name?: string
           updated_at?: string
