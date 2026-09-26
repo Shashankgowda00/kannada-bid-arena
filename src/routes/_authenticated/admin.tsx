@@ -1,17 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import {
   Download,
+  FileText,
   Gavel,
   Pause,
   Play,
   RotateCcw,
+  Save,
   ShieldAlert,
   SkipBack,
   SkipForward,
   Square,
+  Sparkles,
   Trash2,
   Undo2,
   Upload,
@@ -41,7 +44,7 @@ import {
   reviewTeam,
   createTeamOwnerAccount,
 } from "@/lib/auction.functions";
-import { generateAuctionSummary } from "@/lib/report.functions";
+import { generateAuctionSummary, listAuctionReports, saveAuctionReport } from "@/lib/report.functions";
 import { downloadAuctionPdf } from "@/lib/pdf-report";
 import { Textarea } from "@/components/ui/textarea";
 import { fileToSquareDataUrl } from "@/lib/image";
@@ -50,6 +53,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -218,15 +222,16 @@ function AdminPage() {
                 </div>
 
                 <div className="glass rounded-2xl p-4">
-                  <p className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">
-                    Bid increment: <span className="font-semibold text-primary">{formatMoney(state?.bid_increment)}</span>
-                  </p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="sticky top-2 z-10 mb-3 flex items-center justify-between rounded-lg border border-primary/30 bg-background/95 px-3 py-2 backdrop-blur">
+                    <span className="text-xs uppercase tracking-wider text-muted-foreground">Current increment</span>
+                    <span className="text-lg font-semibold text-primary">{formatMoney(state?.bid_increment)}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {[10000, 25000, 50000, 100000, 500000].map((amt) => (
                       <Button
                         key={amt}
-                        size="sm"
                         variant="secondary"
+                        className="h-11 w-full"
                         disabled={busy === "SET_INCREMENT"}
                         onClick={() =>
                           run(
@@ -240,8 +245,8 @@ function AdminPage() {
                       </Button>
                     ))}
                     <Button
-                      size="sm"
                       variant="secondary"
+                      className="h-11 w-full"
                       disabled={busy === "SET_INCREMENT"}
                       onClick={() =>
                         run("SET_INCREMENT", { value: Number(state?.bid_increment ?? 0) * 2 }, "Increment doubled")
