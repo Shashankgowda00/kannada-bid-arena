@@ -28,7 +28,14 @@ import { TeamsRail } from "@/components/auction/TeamsRail";
 import { ActivityFeed } from "@/components/auction/ActivityFeed";
 import { ResultFlash } from "@/components/auction/ResultFlash";
 import { TeamLogo } from "@/components/auction/TeamLogo";
-import { useAuctionLive, type Player, type Team } from "@/hooks/useAuctionLive";
+import {
+  useAuctionLive,
+  type AuctionState,
+  type Bid,
+  type Player,
+  type Result,
+  type Team,
+} from "@/hooks/useAuctionLive";
 import { useAccess } from "@/hooks/useSession";
 import {
   adminAction,
@@ -1151,17 +1158,63 @@ function PendingTeams({ teams }: { teams: Team[] }) {
 /* ------------------------------ Report ------------------------------ */
 
 function ReportTab({ live }: { live: ReturnType<typeof useAuctionLive> }) {
+  const listReports = useServerFn(listAuctionReports);
+  const saveReport = useServerFn(saveAuctionReport);
   const summarize = useServerFn(generateAuctionSummary);
+  const reportsQuery = useQuery({
+    queryKey: ["auction_reports"],
+    queryFn: () => listReports(),
+  });
+  const reports = reportsQuery.data?.reports ?? [];
+  const [reportId, setReportId] = useState("");
   const [notes, setNotes] = useState("");
   const [summary, setSummary] = useState("");
+  const [savedNotes, setSavedNotes] = useState("");
+  const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const selected = reports.find((report) => report.id === reportId) ?? reports[0] ?? null;
+  const notesDirty = notes !== savedNotes;
+
+  useEffect(() => {
+    if (!selected) return;
+    if (reportId !== selected.id) setReportId(selected.id);
+    setNotes(selected.notes);
+    setSavedNotes(selected.notes);
+    setSummary(selected.summary);
+  }, [selected?.id]);
+
+  async function save(options?: { includeSummary?: boolean; silent?: boolean }) {
+    if (!selected) return false;
+    setSaving(true);
+    try {
+      await saveReport({
+        data: {
+          reportId: selected.id,
+          notes,
+          ...(options?.includeSummary ? { summary } : {}),
+        },
+      });
+      setSavedNotes(notes);
+      await reportsQuery.refetch();
+      if (!options?.silent) toast.success(options?.includeSummary ? "Report saved" : "Auction notes saved");
+      return true;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save report");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function makeSummary() {
+    if (!selected || notesDirty) return;
     setLoading(true);
     try {
-      const r = await summarize({ data: { notes } });
+      const r = await summarize({ data: { reportId: selected.id } });
       setSummary(r.summary);
+      await reportsQuery.refetch();
+      toast.success("AI summary generated and saved");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Summary failed");
     } finally {
@@ -1170,16 +1223,31 @@ function ReportTab({ live }: { live: ReturnType<typeof useAuctionLive> }) {
   }
 
   async function pdf() {
+    if (!selected) return;
     setPdfBusy(true);
     try {
+      if (summary !== selected.summary) {
+        const saved = await save({ includeSummary: true, silent: true });
+        if (!saved) return;
+      }
+      const snapshot = (selected.report_data ?? {}) as unknown as {
+        state?: AuctionState;
+        teams?: Team[];
+        players?: Player[];
+        results?: Result[];
+        bids?: Bid[];
+      };
       await downloadAuctionPdf({
-        state: live.state,
-        teams: live.teams,
-        players: live.players,
-        results: live.results,
-        bids: live.bids,
+        state: snapshot.state ?? live.state,
+        teams: snapshot.teams ?? live.teams,
+        players: snapshot.players ?? live.players,
+        results: snapshot.results ?? live.results,
+        bids: snapshot.bids ?? live.bids,
         summary,
+        notes,
+        completedAt: selected.completed_at,
       });
+      toast.success("PDF report downloaded");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "PDF failed");
     } finally {
@@ -1188,34 +1256,80 @@ function ReportTab({ live }: { live: ReturnType<typeof useAuctionLive> }) {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <div className="glass space-y-3 rounded-2xl p-4">
-        <p className="text-xs tracking-[0.2em] text-muted-foreground">AUCTIONEER NOTES</p>
+    <div className="space-y-4">
+      <div className="glass flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 flex-1">
+          <Label className="mb-2 block text-xs tracking-[0.2em] text-muted-foreground">COMPLETED AUCTION</Label>
+          <Select value={selected?.id ?? ""} onValueChange={setReportId} disabled={!reports.length}>
+            <SelectTrigger className="h-11">
+              <SelectValue placeholder={reportsQuery.isLoading ? "Loading reports…" : "No completed auctions yet"} />
+            </SelectTrigger>
+            <SelectContent>
+              {reports.map((report) => (
+                <SelectItem key={report.id} value={report.id}>
+                  {report.tournament_name} · {new Date(report.completed_at).toLocaleString("en-IN")}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {selected ? (
+          <p className="shrink-0 text-xs text-muted-foreground">
+            Saved {new Date(selected.updated_at).toLocaleString("en-IN")}
+          </p>
+        ) : null}
+      </div>
+
+      {!selected && !reportsQuery.isLoading ? (
+        <div className="glass p-8 text-center">
+          <FileText className="mx-auto mb-3 size-8 text-primary" />
+          <p className="font-semibold">No completed auction report yet</p>
+          <p className="mt-1 text-sm text-muted-foreground">End an auction to create its permanent report and notes.</p>
+        </div>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="glass space-y-3 rounded-2xl p-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs tracking-[0.2em] text-muted-foreground">AUCTIONEER NOTES</p>
+              <span className={notesDirty ? "text-xs text-primary" : "text-xs text-muted-foreground"}>
+                {notesDirty ? "Unsaved changes" : "Saved"}
+              </span>
+            </div>
         <Textarea
-          rows={8}
+          rows={9}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Key moments, bidding wars, surprises…"
         />
-        <Button onClick={makeSummary} disabled={loading}>
-          {loading ? "Writing summary…" : "Generate AI summary"}
-        </Button>
-      </div>
-      <div className="glass space-y-3 rounded-2xl p-4">
-        <p className="text-xs tracking-[0.2em] text-muted-foreground">POST-AUCTION SUMMARY</p>
-        <Textarea
-          rows={10}
-          value={summary}
-          onChange={(e) => setSummary(e.target.value)}
-          placeholder="Your summary will appear here — you can edit it."
-        />
-        <Button variant="secondary" onClick={pdf} disabled={pdfBusy}>
-          {pdfBusy ? "Preparing PDF…" : "Download PDF report"}
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          Includes team rosters, final purses, player prices, every bid and result, and the summary above.
-        </p>
-      </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button className="h-11 w-full" variant="secondary" onClick={() => save()} disabled={saving || !notesDirty}>
+                <Save className="size-4" /> {saving ? "Saving…" : "Save notes"}
+              </Button>
+              <Button className="h-11 w-full" onClick={makeSummary} disabled={loading || notesDirty}>
+                <Sparkles className="size-4" /> {loading ? "Writing…" : "Generate summary"}
+              </Button>
+            </div>
+            {notesDirty ? <p className="text-xs text-muted-foreground">Save notes before generating the summary.</p> : null}
+          </div>
+          <div className="glass space-y-3 rounded-2xl p-4">
+            <p className="text-xs tracking-[0.2em] text-muted-foreground">POST-AUCTION SUMMARY</p>
+            <Textarea
+              rows={10}
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
+              placeholder="Generate a summary, then edit it before downloading."
+            />
+            <div className="sticky bottom-3 rounded-lg bg-background/95 p-2 backdrop-blur">
+              <Button className="h-12 w-full text-base" onClick={pdf} disabled={pdfBusy || saving || notesDirty}>
+                <Download className="size-5" /> {pdfBusy ? "Preparing branded PDF…" : "Download branded PDF"}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Includes the cover, team logos, notes, rosters, final purses, player prices and full transaction history.
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
