@@ -1,3 +1,8 @@
+# Architecture decisions
+
+- Completed-auction notes, summaries, and report snapshots live in `auction_reports`, so later auction resets cannot change historical PDFs.
+- Lovable AI Responses calls use server-only helpers with request-local run-ID propagation, keeping credentials and prompt context off the client.
+
 <!-- LOVABLE:BEGIN -->
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting

@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      auction_reports: {
+        Row: {
+          completed_at: string
+          completion_key: string
+          created_by: string
+          id: string
+          notes: string
+          report_data: Json
+          summary: string
+          tournament_name: string
+          updated_at: string
+        }
+        Insert: {
+          completed_at: string
+          completion_key: string
+          created_by: string
+          id?: string
+          notes?: string
+          report_data?: Json
+          summary?: string
+          tournament_name: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string
+          completion_key?: string
+          created_by?: string
+          id?: string
+          notes?: string
+          report_data?: Json
+          summary?: string
+          tournament_name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       auction_results: {
         Row: {
           base_price: number

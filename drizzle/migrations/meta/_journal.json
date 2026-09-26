@@ -22,6 +22,20 @@
       "when": 1789651700589,
       "tag": "0002_add_auction_round",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1790436724092,
+      "tag": "0003_create_auction_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1790436779471,
+      "tag": "0004_add_auction_report_snapshot",
+      "breakpoints": true
     }
   ]
 }
