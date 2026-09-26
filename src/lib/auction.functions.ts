@@ -466,6 +466,31 @@ export const adminAction = createServerFn({ method: "POST" })
         break;
       case "END":
         await patch({ status: "ENDED", bidding_open: false, last_event: "AUCTION_ENDED" });
+        {
+          const completedAt = new Date().toISOString();
+          const [teams, players, results, bids] = await Promise.all([
+            admin.from("teams").select("*").eq("approval_status", "APPROVED").order("name"),
+            admin.from("players").select("*").order("auction_order"),
+            admin.from("auction_results").select("*").order("created_at"),
+            admin.from("bids").select("*").order("created_at"),
+          ]);
+          const completionKey = `${state.tournament_name}:${completedAt}`;
+          const { error } = await admin.from("auction_reports").insert({
+            completion_key: completionKey,
+            tournament_name: state.tournament_name,
+            completed_at: completedAt,
+            created_by: context.userId,
+            report_data: {
+              state: { ...state, status: "ENDED", bidding_open: false, updated_at: completedAt },
+              teams: teams.data ?? [],
+              players: players.data ?? [],
+              results: results.data ?? [],
+              bids: bids.data ?? [],
+            },
+          });
+          if (error) throw new Error(`Auction ended, but the report could not be saved: ${error.message}`);
+          await log(admin, context.userId, "AUCTION_REPORT_CREATED", { completionKey });
+        }
         break;
       case "RESET_AUCTION": {
         await admin
