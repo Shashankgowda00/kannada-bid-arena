@@ -43,6 +43,7 @@ import {
   deletePlayer,
   deleteTeam,
   importPlayers,
+  listPlayerPhones,
   listAccounts,
   listAuditLogs,
   savePlayer,
