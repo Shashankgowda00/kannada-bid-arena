@@ -252,6 +252,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          phone: string | null
           photo_url: string | null
           player_code: string | null
           role: string | null
@@ -269,6 +270,7 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          phone?: string | null
           photo_url?: string | null
           player_code?: string | null
           role?: string | null
@@ -286,6 +288,7 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          phone?: string | null
           photo_url?: string | null
           player_code?: string | null
           role?: string | null

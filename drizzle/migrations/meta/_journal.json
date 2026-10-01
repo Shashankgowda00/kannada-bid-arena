@@ -36,6 +36,13 @@
       "when": 1790436779471,
       "tag": "0004_add_auction_report_snapshot",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1790868083419,
+      "tag": "0005_add_player_phone",
+      "breakpoints": true
     }
   ]
 }
