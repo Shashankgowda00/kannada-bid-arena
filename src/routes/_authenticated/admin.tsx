@@ -452,6 +452,7 @@ const emptyPlayer = {
   role: "",
   batting_style: "",
   bowling_style: "",
+  phone: "",
   photo_url: "",
   auction_order: 99,
 };
