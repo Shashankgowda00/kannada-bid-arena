@@ -535,6 +535,7 @@ function PlayersTab({
                 players.map((p) => ({
                   player_code: p.player_code,
                   name: p.name,
+                  phone: p.phone ?? "",
                   category: p.category,
                   base_price: p.base_price,
                   role: p.role,
@@ -661,6 +662,7 @@ function PlayersTab({
                         id: p.id,
                         name: p.name,
                         player_code: p.player_code ?? "",
+                        phone: p.phone ?? "",
                         category: p.category,
                         base_price: p.base_price,
                         role: p.role ?? "",
