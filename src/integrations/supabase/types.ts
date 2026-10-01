@@ -242,6 +242,32 @@ export type Database = {
         }
         Relationships: []
       }
+      player_contacts: {
+        Row: {
+          phone: string | null
+          player_id: string
+          updated_at: string
+        }
+        Insert: {
+          phone?: string | null
+          player_id: string
+          updated_at?: string
+        }
+        Update: {
+          phone?: string | null
+          player_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_contacts_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: true
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       players: {
         Row: {
           auction_order: number

@@ -43,6 +43,13 @@
       "when": 1790868083419,
       "tag": "0005_add_player_phone",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1790868431726,
+      "tag": "0006_player_contacts_admin_only",
+      "breakpoints": true
     }
   ]
 }
