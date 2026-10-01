@@ -612,8 +612,8 @@ export const importPlayers = createServerFn({ method: "POST" })
     const { data: inserted, error } = await admin.from("players").insert(rows as never).select("id");
     if (error) throw new Error(error.message);
     const contacts = (inserted ?? [])
-      .map((r, i) => ({ player_id: r.id, phone: phones[i] }))
-      .filter((c) => c.phone);
+      .map((r: { id: string }, i: number) => ({ player_id: r.id, phone: phones[i] }))
+      .filter((c: { phone: string | null }) => c.phone);
     if (contacts.length) await admin.from("player_contacts").upsert(contacts);
     await log(admin, context.userId, "PLAYERS_IMPORTED", { count: rows.length });
     return { ok: true, count: rows.length };
@@ -923,5 +923,5 @@ export const listPlayerPhones = createServerFn({ method: "GET" })
     const admin = await getAdmin();
     const { data, error } = await admin.from("player_contacts").select("player_id, phone");
     if (error) throw new Error(error.message);
-    return { phones: Object.fromEntries((data ?? []).map((r) => [r.player_id, r.phone ?? ""])) as Record<string, string> };
+    return { phones: Object.fromEntries((data ?? []).map((r: { player_id: string; phone: string | null }) => [r.player_id, r.phone ?? ""])) as Record<string, string> };
   });
