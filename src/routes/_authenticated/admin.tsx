@@ -452,6 +452,7 @@ const emptyPlayer = {
   role: "",
   batting_style: "",
   bowling_style: "",
+  phone: "",
   photo_url: "",
   auction_order: 99,
 };
@@ -493,6 +494,7 @@ function PlayersTab({
     const rows = parseCsv(await file.text()).map((r) => ({
       name: r["name"],
       player_code: r["player_code"] ?? null,
+      phone: r["phone"] ?? null,
       category: r["category"] || "Assaulter",
       base_price: Number(r["base_price"] || 100000),
       role: r["role"] ?? null,
@@ -533,6 +535,7 @@ function PlayersTab({
                 players.map((p) => ({
                   player_code: p.player_code,
                   name: p.name,
+                  phone: p.phone ?? "",
                   category: p.category,
                   base_price: p.base_price,
                   role: p.role,
@@ -560,6 +563,7 @@ function PlayersTab({
                 {[
                   ["name", "Full name"],
                   ["player_code", "Player ID"],
+                  ["phone", "Phone number"],
                   ["category", "Category"],
                   ["base_price", "Base price"],
                   ["role", "Role"],
@@ -658,6 +662,7 @@ function PlayersTab({
                         id: p.id,
                         name: p.name,
                         player_code: p.player_code ?? "",
+                        phone: p.phone ?? "",
                         category: p.category,
                         base_price: p.base_price,
                         role: p.role ?? "",

@@ -34,6 +34,7 @@ export type Player = {
   status: string;
   sold_team_id: string | null;
   sold_price: number | null;
+  phone: string | null;
   auction_order: number;
 };
 
