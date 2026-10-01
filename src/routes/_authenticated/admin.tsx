@@ -494,6 +494,7 @@ function PlayersTab({
     const rows = parseCsv(await file.text()).map((r) => ({
       name: r["name"],
       player_code: r["player_code"] ?? null,
+      phone: r["phone"] ?? null,
       category: r["category"] || "Assaulter",
       base_price: Number(r["base_price"] || 100000),
       role: r["role"] ?? null,
@@ -561,6 +562,7 @@ function PlayersTab({
                 {[
                   ["name", "Full name"],
                   ["player_code", "Player ID"],
+                  ["phone", "Phone number"],
                   ["category", "Category"],
                   ["base_price", "Base price"],
                   ["role", "Role"],
