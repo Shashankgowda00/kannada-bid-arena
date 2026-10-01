@@ -469,6 +469,9 @@ function PlayersTab({
   const save = useServerFn(savePlayer);
   const del = useServerFn(deletePlayer);
   const importFn = useServerFn(importPlayers);
+  const fetchPhones = useServerFn(listPlayerPhones);
+  const phonesQ = useQuery({ queryKey: ["player_phones"], queryFn: () => fetchPhones() });
+  const phones = phonesQ.data?.phones ?? {};
   const [search, setSearch] = useState("");
   const [form, setForm] = useState<Record<string, unknown>>({ ...emptyPlayer });
   const [open, setOpen] = useState(false);
@@ -481,6 +484,7 @@ function PlayersTab({
     try {
       await save({ data: { ...form, base_price: Number(form["base_price"]), auction_order: Number(form["auction_order"]) } as never });
       toast.success("Player saved");
+      phonesQ.refetch();
       setOpen(false);
       setForm({ ...emptyPlayer });
     } catch (err) {
@@ -505,6 +509,7 @@ function PlayersTab({
     try {
       const res = await importFn({ data: { rows } as never });
       toast.success(`Imported ${res.count} players`);
+      phonesQ.refetch();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Import failed");
     }
@@ -535,7 +540,7 @@ function PlayersTab({
                 players.map((p) => ({
                   player_code: p.player_code,
                   name: p.name,
-                  phone: p.phone ?? "",
+                  phone: phones[p.id] ?? "",
                   category: p.category,
                   base_price: p.base_price,
                   role: p.role,
@@ -662,7 +667,7 @@ function PlayersTab({
                         id: p.id,
                         name: p.name,
                         player_code: p.player_code ?? "",
-                        phone: p.phone ?? "",
+                        phone: phones[p.id] ?? "",
                         category: p.category,
                         base_price: p.base_price,
                         role: p.role ?? "",

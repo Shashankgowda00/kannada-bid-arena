@@ -567,15 +567,23 @@ export const savePlayer = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const admin = await getAdmin();
-    const { id, ...rest } = data;
+    const { id, phone, ...rest } = data;
+    let playerId = id as string | undefined;
     if (id) {
       const { error } = await admin.from("players").update(rest).eq("id", id);
       if (error) throw new Error(error.message);
     } else {
-      const { error } = await admin.from("players").insert(rest);
+      const { data: row, error } = await admin.from("players").insert(rest).select("id").single();
+      if (error) throw new Error(error.message);
+      playerId = row.id;
+    }
+    if (playerId) {
+      const { error } = await admin
+        .from("player_contacts")
+        .upsert({ player_id: playerId, phone: phone ? String(phone) : null, updated_at: new Date().toISOString() });
       if (error) throw new Error(error.message);
     }
-    await log(admin, context.userId, id ? "PLAYER_UPDATED" : "PLAYER_CREATED", data);
+    await log(admin, context.userId, id ? "PLAYER_UPDATED" : "PLAYER_CREATED", rest);
     return { ok: true };
   });
 
@@ -597,10 +605,16 @@ export const importPlayers = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const admin = await getAdmin();
-    const rows = (data.rows ?? []).filter((r) => r["name"]);
-    if (!rows.length) throw new Error("No valid rows found");
-    const { error } = await admin.from("players").insert(rows);
+    const input = (data.rows ?? []).filter((r) => r["name"]);
+    if (!input.length) throw new Error("No valid rows found");
+    const phones = input.map((r) => (r["phone"] ? String(r["phone"]) : null));
+    const rows = input.map(({ phone: _p, ...r }) => r);
+    const { data: inserted, error } = await admin.from("players").insert(rows as never).select("id");
     if (error) throw new Error(error.message);
+    const contacts = (inserted ?? [])
+      .map((r, i) => ({ player_id: r.id, phone: phones[i] }))
+      .filter((c) => c.phone);
+    if (contacts.length) await admin.from("player_contacts").upsert(contacts);
     await log(admin, context.userId, "PLAYERS_IMPORTED", { count: rows.length });
     return { ok: true, count: rows.length };
   });
@@ -900,4 +914,14 @@ export const createTeamOwnerAccount = createServerFn({ method: "POST" })
     if (teamErr) throw new Error(teamErr.message);
     await log(admin, context.userId, "TEAM_OWNER_ACCOUNT_CREATED", { teamId: data.teamId, email });
     return { email, password };
+  });
+
+export const listPlayerPhones = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const admin = await getAdmin();
+    const { data, error } = await admin.from("player_contacts").select("player_id, phone");
+    if (error) throw new Error(error.message);
+    return { phones: Object.fromEntries((data ?? []).map((r) => [r.player_id, r.phone ?? ""])) as Record<string, string> };
   });
