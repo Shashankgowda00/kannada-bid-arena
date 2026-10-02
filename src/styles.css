@@ -207,6 +207,11 @@
     font-family: var(--font-sans);
   }
 
+  html:has(.obs-overlay),
+  html:has(.obs-overlay) body {
+    background: transparent;
+  }
+
   h1,
   h2,
   h3,

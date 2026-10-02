@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import {
   Download,
+  ExternalLink,
   FileText,
   Gavel,
   Pause,
@@ -124,9 +125,16 @@ function AdminPage() {
       <SiteHeader />
       <ResultFlash results={live.results} playerById={live.playerById} teamById={live.teamById} />
       <main className="mx-auto max-w-7xl px-4 py-6">
-        <div className="mb-5">
-          <p className="text-xs tracking-[0.3em] text-primary">AUCTIONEER CONTROL</p>
-          <h1 className="text-3xl">{state?.tournament_name}</h1>
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs tracking-[0.3em] text-primary">AUCTIONEER CONTROL</p>
+            <h1 className="text-3xl">{state?.tournament_name}</h1>
+          </div>
+          <Button variant="secondary" asChild>
+            <a href="/overlay" target="_blank" rel="noreferrer">
+              <ExternalLink className="size-4" /> OBS Overlay
+            </a>
+          </Button>
         </div>
 
         <Tabs defaultValue="control">

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useAuctionLive, useCountdown } from "@/hooks/useAuctionLive";
 import { formatMoney } from "@/lib/format";
 import { TeamLogo } from "@/components/auction/TeamLogo";
+import { ResultFlash } from "@/components/auction/ResultFlash";
 
 export const Route = createFileRoute("/overlay")({
   head: () => ({
@@ -34,7 +35,12 @@ function OverlayPage() {
   const lastResult = live.results[0] ?? null;
 
   return (
-    <div className="flex min-h-screen flex-col justify-end bg-transparent p-6">
+    <div className="obs-overlay flex min-h-screen flex-col justify-end bg-transparent p-6">
+      <ResultFlash
+        results={live.results}
+        playerById={live.playerById}
+        teamById={live.teamById}
+      />
       <div className="mx-auto w-full max-w-6xl">
         <div className="glass flex flex-wrap items-center gap-5 rounded-2xl border border-primary/40 p-5 shadow-2xl">
           <div className="flex size-24 items-center justify-center overflow-hidden rounded-xl bg-secondary">
