@@ -35,78 +35,108 @@ function OverlayPage() {
   const lastResult = live.results[0] ?? null;
 
   return (
-    <div className="obs-overlay flex min-h-screen flex-col justify-end bg-transparent p-6">
+    <div className="obs-overlay flex min-h-screen items-center justify-center bg-transparent p-5 sm:p-8">
       <ResultFlash
         results={live.results}
         playerById={live.playerById}
         teamById={live.teamById}
       />
-      <div className="mx-auto w-full max-w-6xl">
-        <div className="glass flex flex-wrap items-center gap-5 rounded-2xl border border-primary/40 p-5 shadow-2xl">
-          <div className="flex size-24 items-center justify-center overflow-hidden rounded-xl bg-secondary">
-            {player?.photo_url ? (
-              <img src={player.photo_url} alt={player.name} className="size-full object-cover" />
-            ) : (
-              <span className="display text-3xl text-muted-foreground">KGPL</span>
-            )}
+      <article className="obs-player-card animate-bid-pop w-full max-w-[430px]" aria-live="polite">
+        <div className="obs-frame-line" aria-hidden="true" />
+        <header className="flex items-center justify-between px-6 pb-3 pt-5">
+          <div>
+            <p className="display text-2xl leading-none text-primary">KGPL</p>
+            <p className="mt-1 text-[10px] uppercase text-muted-foreground">Player Auction</p>
           </div>
-
-          <div className="min-w-48">
-            <p className="text-xs tracking-[0.3em] text-primary">
-              ON THE BLOCK ·{" "}
+          <div className="text-right">
+            <p className="text-[10px] uppercase text-muted-foreground">Auction round</p>
+            <p className="display text-lg text-primary">
               {(state?.auction_round ?? 1) > 1
-                ? `RE-AUCTION ROUND ${(state?.auction_round ?? 1) - 1}`
+                ? `RE-AUCTION ${(state?.auction_round ?? 1) - 1}`
                 : "ROUND 1"}
             </p>
-            <p className="display text-3xl leading-tight">{player?.name ?? "Waiting…"}</p>
-            <p className="text-sm text-muted-foreground">
-              {player ? `${player.category} · base ${formatMoney(player.base_price)}` : "Auction idle"}
-            </p>
           </div>
+        </header>
 
-          <div className="ml-auto text-right">
-            <p className="text-xs tracking-[0.3em] text-primary">CURRENT BID</p>
-            <p className="gold-text display text-5xl leading-none">
-              {state?.current_bid != null
-                ? formatMoney(state.current_bid)
-                : formatMoney(player?.base_price)}
-            </p>
-            <p className="mt-1 text-sm">
-              {team ? (
-                <span className="inline-flex items-center gap-2">
-                  <TeamLogo team={team} className="size-8" />
-                  <span className="font-semibold">{team.name}</span>
-                </span>
-              ) : (
-                <span className="text-muted-foreground">No bids yet</span>
-              )}
-            </p>
-          </div>
-
-          <div className="flex size-24 flex-col items-center justify-center rounded-xl border border-primary/50 bg-primary/10">
-            <p className="display text-4xl">{bidding ? seconds : "--"}</p>
-            <p className="text-[10px] tracking-[0.2em] text-muted-foreground">SECONDS</p>
+        <div className="obs-portrait mx-4 overflow-hidden">
+          {player?.photo_url ? (
+            <img src={player.photo_url} alt={player.name} className="h-full w-full object-cover object-top" />
+          ) : (
+            <div className="flex h-full items-center justify-center bg-secondary">
+              <span className="display text-6xl text-muted-foreground">KGPL</span>
+            </div>
+          )}
+          <div className="obs-portrait-shade" aria-hidden="true" />
+          <span className="absolute left-4 top-4 border border-primary/60 bg-card/90 px-2 py-1 text-[10px] uppercase text-primary">
+            On the block
+          </span>
+          <div className="absolute bottom-3 right-4 border border-primary/50 bg-card/90 px-3 py-1 text-center">
+            <p className="display text-2xl leading-none">{bidding ? seconds : "--"}</p>
+            <p className="text-[9px] uppercase text-muted-foreground">Seconds</p>
           </div>
         </div>
 
+        <section className="obs-nameplate mx-4 text-center">
+          <h1 className="display px-4 pt-3 text-3xl uppercase leading-tight">
+            {player?.name ?? "Waiting for player"}
+          </h1>
+          <p className="pb-3 text-[10px] uppercase text-muted-foreground">
+            {player?.player_code ?? state?.tournament_name ?? "Kannada Gamers Premier League"}
+          </p>
+        </section>
+
+        <div className="mx-4 grid grid-cols-2 border-x border-primary/45">
+          <div className="border-r border-primary/45 px-4 py-3 text-center">
+            <p className="text-[9px] uppercase text-muted-foreground">Role</p>
+            <p className="display mt-1 text-lg uppercase">{player?.role ?? "Player"}</p>
+          </div>
+          <div className="px-4 py-3 text-center">
+            <p className="text-[9px] uppercase text-muted-foreground">Category</p>
+            <p className="display mt-1 text-lg uppercase">{player?.category ?? "—"}</p>
+          </div>
+        </div>
+
+        <section className="mx-4 mb-4 border border-primary/55 p-2">
+          <p className="obs-section-title mx-auto -mt-5 w-fit px-3 text-[10px] uppercase text-primary">Bid info</p>
+          <div className="mt-1 grid grid-cols-2">
+            <div className="border-r border-primary/45 px-2 py-3 text-center">
+              <p className="text-[9px] uppercase text-muted-foreground">Current bid</p>
+              <p className="display mt-1 text-3xl text-primary">
+                {state?.current_bid != null
+                  ? formatMoney(state.current_bid)
+                  : formatMoney(player?.base_price)}
+              </p>
+              <p className="text-[9px] uppercase text-muted-foreground">Base {formatMoney(player?.base_price)}</p>
+            </div>
+            <div className="flex min-w-0 flex-col items-center justify-center px-2 py-3 text-center">
+              <p className="text-[9px] uppercase text-muted-foreground">Current bidder</p>
+              {team ? (
+                <>
+                  <TeamLogo team={team} className="mt-2 size-10 rounded-none border-primary/50" />
+                  <p className="display mt-1 max-w-full text-lg uppercase leading-tight">{team.name}</p>
+                </>
+              ) : (
+                <p className="display mt-2 text-lg uppercase text-muted-foreground">No bid</p>
+              )}
+            </div>
+          </div>
+        </section>
+
         {state?.status === "PAUSED" && (
-          <p className="display mt-3 text-center text-2xl text-destructive">AUCTION PAUSED</p>
+          <p className="obs-status display mx-4 mb-4 py-2 text-center text-xl text-destructive">AUCTION PAUSED</p>
         )}
 
         {lastResult && (
-          <p className="mt-3 text-center text-sm text-muted-foreground">
-            Last call:{" "}
-            <span className="font-semibold text-foreground">
-              {live.playerById(lastResult.player_id)?.name ?? "Player"}
-            </span>{" "}
-            {lastResult.result === "SOLD"
-              ? `SOLD to ${live.teamById(lastResult.team_id)?.name ?? "team"} for ${formatMoney(
-                  lastResult.final_price,
-                )}`
-              : "UNSOLD"}
-          </p>
+          <footer className="border-t border-primary/35 px-5 py-2 text-center text-[10px] uppercase text-muted-foreground">
+            Last result · {live.playerById(lastResult.player_id)?.name ?? "Player"} ·{" "}
+            <span className="text-foreground">
+              {lastResult.result === "SOLD"
+                ? `Sold to ${live.teamById(lastResult.team_id)?.name ?? "team"} for ${formatMoney(lastResult.final_price)}`
+                : "Unsold"}
+            </span>
+          </footer>
         )}
+      </article>
       </div>
-    </div>
   );
 }
