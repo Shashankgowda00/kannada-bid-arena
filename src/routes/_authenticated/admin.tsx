@@ -45,6 +45,7 @@ import {
   deleteTeam,
   importPlayers,
   listPlayerPhones,
+  listTeamEmails,
   listAccounts,
   listAuditLogs,
   savePlayer,
@@ -85,6 +86,13 @@ export const Route = createFileRoute("/_authenticated/admin")({
 function AdminPage() {
   const access = useAccess();
   const live = useAuctionLive();
+  const fetchTeamEmails = useServerFn(listTeamEmails);
+  const teamEmailsQ = useQuery({
+    queryKey: ["team_emails", live.allTeams.map((t) => t.id).join(",")],
+    queryFn: () => fetchTeamEmails(),
+    enabled: !!access.data?.isAdmin,
+  });
+  const teamEmails = teamEmailsQ.data?.emails ?? {};
   const act = useServerFn(adminAction);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -365,8 +373,8 @@ function AdminPage() {
 
           {/* ---------------- TEAMS ---------------- */}
           <TabsContent value="teams" className="mt-4 space-y-4">
-            <PendingTeams teams={live.pendingTeams} />
-            <TeamsTab teams={live.allTeams} squadCount={live.squadCount} spent={live.spent} />
+            <PendingTeams teams={live.pendingTeams.map((t) => ({ ...t, owner_email: teamEmails[t.id] ?? null }))} />
+            <TeamsTab teams={live.allTeams.map((t) => ({ ...t, owner_email: teamEmails[t.id] ?? null }))} squadCount={live.squadCount} spent={live.spent} />
           </TabsContent>
 
           {/* ---------------- OWNERS ---------------- */}
