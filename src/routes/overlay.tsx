@@ -1,6 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { playCue } from "@/lib/overlay-sounds";
+import { playCue, setCueVolume } from "@/lib/overlay-sounds";
+
+type CueKind = "bid" | "sold" | "unsold";
+const CUE_LABELS: Record<CueKind, string> = { bid: "New bid", sold: "SOLD", unsold: "UNSOLD" };
+
+function loadSettings() {
+  try {
+    const raw = window.localStorage.getItem("kgpl-overlay-sound");
+    if (raw) return JSON.parse(raw) as { enabled: Record<CueKind, boolean>; volume: number };
+  } catch { /* ignore */ }
+  return { enabled: { bid: true, sold: true, unsold: true }, volume: 0.8 };
+}
 import { useAuctionLive, useCountdown } from "@/hooks/useAuctionLive";
 import { formatMoney } from "@/lib/format";
 import { TeamLogo } from "@/components/auction/TeamLogo";
@@ -42,25 +53,37 @@ function OverlayPage() {
     player?.status === "SOLD" ? "SOLD" : player?.status === "UNSOLD" ? "UNSOLD" : bidding ? "OPEN" : "WAIT";
   const bidKey = `${state?.current_bid ?? "base"}-${state?.current_bid_team_id ?? "none"}`;
 
-  // Optional sound cues: add ?sound=on to the overlay URL.
+  // Sound cues: ?sound=on enables; per-event toggles + volume persist in localStorage.
   const [soundOn, setSoundOn] = useState(false);
+  const [settings, setSettings] = useState(loadSettings);
+  const [panelOpen, setPanelOpen] = useState(false);
   useEffect(() => {
     setSoundOn(new URLSearchParams(window.location.search).get("sound") === "on");
   }, []);
+  useEffect(() => {
+    setCueVolume(settings.volume);
+    try {
+      window.localStorage.setItem("kgpl-overlay-sound", JSON.stringify(settings));
+    } catch { /* ignore */ }
+  }, [settings]);
+  const cueOn = (kind: CueKind) => soundOn && settings.enabled[kind];
   const prevBid = useRef<string | null>(null);
   const prevResult = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (prevBid.current !== null && prevBid.current !== bidKey && soundOn && state?.current_bid_team_id) playCue("bid");
+    if (prevBid.current !== null && prevBid.current !== bidKey && cueOn("bid") && state?.current_bid_team_id) playCue("bid");
     prevBid.current = bidKey;
-  }, [bidKey, soundOn, state?.current_bid_team_id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bidKey, soundOn, settings.enabled, state?.current_bid_team_id]);
   useEffect(() => {
     if (live.loading) return;
     const id = lastResult?.id ?? null;
-    if (prevResult.current !== undefined && id && id !== prevResult.current && soundOn) {
-      playCue(lastResult?.result === "SOLD" ? "sold" : "unsold");
+    if (prevResult.current !== undefined && id && id !== prevResult.current) {
+      const kind: CueKind = lastResult?.result === "SOLD" ? "sold" : "unsold";
+      if (cueOn(kind)) playCue(kind);
     }
     prevResult.current = id;
-  }, [lastResult?.id, lastResult?.result, soundOn, live.loading]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastResult?.id, lastResult?.result, soundOn, settings.enabled, live.loading]);
 
   return (
     <div className="obs-overlay flex min-h-screen items-center justify-center bg-transparent p-[clamp(8px,2.5vmin,32px)]">
@@ -189,6 +212,56 @@ function OverlayPage() {
           </footer>
         )}
       </article>
+
+      {soundOn && (
+        <div className="fixed bottom-3 right-3 z-50 flex flex-col items-end gap-2">
+          {panelOpen && (
+            <div className="w-64 space-y-3 border border-primary/40 bg-card/95 p-4 shadow-broadcast backdrop-blur">
+              <p className="display text-xs uppercase text-primary">Sound settings</p>
+              {(Object.keys(CUE_LABELS) as CueKind[]).map((kind) => (
+                <div key={kind} className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-xs uppercase text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={settings.enabled[kind]}
+                      onChange={(e) =>
+                        setSettings((s) => ({ ...s, enabled: { ...s.enabled, [kind]: e.target.checked } }))
+                      }
+                      className="size-4 accent-[hsl(var(--primary))]"
+                    />
+                    {CUE_LABELS[kind]}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => playCue(kind)}
+                    className="border border-primary/50 px-2 py-0.5 text-[10px] uppercase text-primary hover:bg-primary/10"
+                  >
+                    Test
+                  </button>
+                </div>
+              ))}
+              <label className="block text-xs uppercase text-foreground">
+                Volume · {Math.round(settings.volume * 100)}%
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(settings.volume * 100)}
+                  onChange={(e) => setSettings((s) => ({ ...s, volume: Number(e.target.value) / 100 }))}
+                  className="mt-1 w-full accent-[hsl(var(--primary))]"
+                />
+              </label>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setPanelOpen((v) => !v)}
+            className="border border-primary/50 bg-card/90 px-3 py-1 text-[10px] uppercase text-primary hover:bg-primary/10"
+          >
+            {panelOpen ? "Close sound settings" : "Sound settings"}
+          </button>
+        </div>
+      )}
       </div>
   );
 }
