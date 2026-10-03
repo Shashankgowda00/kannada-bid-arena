@@ -1,6 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { playCue } from "@/lib/overlay-sounds";
+import { playCue, setCueVolume } from "@/lib/overlay-sounds";
+
+type CueKind = "bid" | "sold" | "unsold";
+const CUE_LABELS: Record<CueKind, string> = { bid: "New bid", sold: "SOLD", unsold: "UNSOLD" };
+
+function loadSettings() {
+  try {
+    const raw = window.localStorage.getItem("kgpl-overlay-sound");
+    if (raw) return JSON.parse(raw) as { enabled: Record<CueKind, boolean>; volume: number };
+  } catch { /* ignore */ }
+  return { enabled: { bid: true, sold: true, unsold: true }, volume: 0.8 };
+}
 import { useAuctionLive, useCountdown } from "@/hooks/useAuctionLive";
 import { formatMoney } from "@/lib/format";
 import { TeamLogo } from "@/components/auction/TeamLogo";
