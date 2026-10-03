@@ -53,25 +53,37 @@ function OverlayPage() {
     player?.status === "SOLD" ? "SOLD" : player?.status === "UNSOLD" ? "UNSOLD" : bidding ? "OPEN" : "WAIT";
   const bidKey = `${state?.current_bid ?? "base"}-${state?.current_bid_team_id ?? "none"}`;
 
-  // Optional sound cues: add ?sound=on to the overlay URL.
+  // Sound cues: ?sound=on enables; per-event toggles + volume persist in localStorage.
   const [soundOn, setSoundOn] = useState(false);
+  const [settings, setSettings] = useState(loadSettings);
+  const [panelOpen, setPanelOpen] = useState(false);
   useEffect(() => {
     setSoundOn(new URLSearchParams(window.location.search).get("sound") === "on");
   }, []);
+  useEffect(() => {
+    setCueVolume(settings.volume);
+    try {
+      window.localStorage.setItem("kgpl-overlay-sound", JSON.stringify(settings));
+    } catch { /* ignore */ }
+  }, [settings]);
+  const cueOn = (kind: CueKind) => soundOn && settings.enabled[kind];
   const prevBid = useRef<string | null>(null);
   const prevResult = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (prevBid.current !== null && prevBid.current !== bidKey && soundOn && state?.current_bid_team_id) playCue("bid");
+    if (prevBid.current !== null && prevBid.current !== bidKey && cueOn("bid") && state?.current_bid_team_id) playCue("bid");
     prevBid.current = bidKey;
-  }, [bidKey, soundOn, state?.current_bid_team_id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bidKey, soundOn, settings.enabled, state?.current_bid_team_id]);
   useEffect(() => {
     if (live.loading) return;
     const id = lastResult?.id ?? null;
-    if (prevResult.current !== undefined && id && id !== prevResult.current && soundOn) {
-      playCue(lastResult?.result === "SOLD" ? "sold" : "unsold");
+    if (prevResult.current !== undefined && id && id !== prevResult.current) {
+      const kind: CueKind = lastResult?.result === "SOLD" ? "sold" : "unsold";
+      if (cueOn(kind)) playCue(kind);
     }
     prevResult.current = id;
-  }, [lastResult?.id, lastResult?.result, soundOn, live.loading]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastResult?.id, lastResult?.result, soundOn, settings.enabled, live.loading]);
 
   return (
     <div className="obs-overlay flex min-h-screen items-center justify-center bg-transparent p-[clamp(8px,2.5vmin,32px)]">
