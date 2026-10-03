@@ -1,0 +1,2 @@
+REVOKE SELECT ON public.teams FROM anon, authenticated;
+GRANT SELECT (id, name, short_name, logo_url, owner_name, owner_user_id, color, initial_purse, remaining_purse, max_squad, min_squad, bidding_enabled, active, created_at, approval_status) ON public.teams TO anon, authenticated;

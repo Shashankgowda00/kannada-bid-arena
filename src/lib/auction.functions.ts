@@ -925,3 +925,13 @@ export const listPlayerPhones = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     return { phones: Object.fromEntries((data ?? []).map((r: { player_id: string; phone: string | null }) => [r.player_id, r.phone ?? ""])) as Record<string, string> };
   });
+
+export const listTeamEmails = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const admin = await getAdmin();
+    const { data, error } = await admin.from("teams").select("id, owner_email");
+    if (error) throw new Error(error.message);
+    return { emails: Object.fromEntries((data ?? []).map((r: { id: string; owner_email: string | null }) => [r.id, r.owner_email ?? ""])) as Record<string, string> };
+  });

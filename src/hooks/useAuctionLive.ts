@@ -72,10 +72,13 @@ export type Result = {
   created_at: string;
 };
 
+const TEAM_COLUMNS =
+  "id, name, short_name, logo_url, owner_name, owner_user_id, color, initial_purse, remaining_purse, max_squad, min_squad, bidding_enabled, active, created_at, approval_status";
+
 const table = <T,>(name: string, order?: { column: string; asc?: boolean }) => ({
   queryKey: [name],
   queryFn: async (): Promise<T[]> => {
-    let q = supabase.from(name as never).select("*");
+    let q = supabase.from(name as never).select(name === "teams" ? TEAM_COLUMNS : "*");
     if (order) q = q.order(order.column, { ascending: order.asc ?? true });
     const { data, error } = await q;
     if (error) throw error;
