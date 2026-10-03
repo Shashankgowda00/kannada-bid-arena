@@ -212,6 +212,56 @@ function OverlayPage() {
           </footer>
         )}
       </article>
+
+      {soundOn && (
+        <div className="fixed bottom-3 right-3 z-50 flex flex-col items-end gap-2">
+          {panelOpen && (
+            <div className="w-64 space-y-3 border border-primary/40 bg-card/95 p-4 shadow-broadcast backdrop-blur">
+              <p className="display text-xs uppercase text-primary">Sound settings</p>
+              {(Object.keys(CUE_LABELS) as CueKind[]).map((kind) => (
+                <div key={kind} className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-xs uppercase text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={settings.enabled[kind]}
+                      onChange={(e) =>
+                        setSettings((s) => ({ ...s, enabled: { ...s.enabled, [kind]: e.target.checked } }))
+                      }
+                      className="size-4 accent-[hsl(var(--primary))]"
+                    />
+                    {CUE_LABELS[kind]}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => playCue(kind)}
+                    className="border border-primary/50 px-2 py-0.5 text-[10px] uppercase text-primary hover:bg-primary/10"
+                  >
+                    Test
+                  </button>
+                </div>
+              ))}
+              <label className="block text-xs uppercase text-foreground">
+                Volume · {Math.round(settings.volume * 100)}%
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(settings.volume * 100)}
+                  onChange={(e) => setSettings((s) => ({ ...s, volume: Number(e.target.value) / 100 }))}
+                  className="mt-1 w-full accent-[hsl(var(--primary))]"
+                />
+              </label>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setPanelOpen((v) => !v)}
+            className="border border-primary/50 bg-card/90 px-3 py-1 text-[10px] uppercase text-primary hover:bg-primary/10"
+          >
+            {panelOpen ? "Close sound settings" : "Sound settings"}
+          </button>
+        </div>
+      )}
       </div>
   );
 }
