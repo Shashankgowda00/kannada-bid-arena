@@ -57,6 +57,13 @@
       "when": 1791044974857,
       "tag": "0007_hide_team_owner_email",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1791045051804,
+      "tag": "0008_restrict_profiles_read",
+      "breakpoints": true
     }
   ]
 }
