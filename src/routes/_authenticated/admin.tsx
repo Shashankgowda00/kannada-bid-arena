@@ -90,7 +90,7 @@ function AdminPage() {
   const teamEmailsQ = useQuery({
     queryKey: ["team_emails", live.allTeams.map((t) => t.id).join(",")],
     queryFn: () => fetchTeamEmails(),
-    enabled: !!access.data?.isAdmin,
+    enabled: !!access.isAdmin,
   });
   const teamEmails = teamEmailsQ.data?.emails ?? {};
   const act = useServerFn(adminAction);
