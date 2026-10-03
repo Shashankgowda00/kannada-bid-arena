@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { playCue } from "@/lib/overlay-sounds";
 import { useAuctionLive, useCountdown } from "@/hooks/useAuctionLive";
 import { formatMoney } from "@/lib/format";
 import { TeamLogo } from "@/components/auction/TeamLogo";
@@ -40,14 +42,34 @@ function OverlayPage() {
     player?.status === "SOLD" ? "SOLD" : player?.status === "UNSOLD" ? "UNSOLD" : bidding ? "OPEN" : "WAIT";
   const bidKey = `${state?.current_bid ?? "base"}-${state?.current_bid_team_id ?? "none"}`;
 
+  // Optional sound cues: add ?sound=on to the overlay URL.
+  const [soundOn, setSoundOn] = useState(false);
+  useEffect(() => {
+    setSoundOn(new URLSearchParams(window.location.search).get("sound") === "on");
+  }, []);
+  const prevBid = useRef<string | null>(null);
+  const prevResult = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (prevBid.current !== null && prevBid.current !== bidKey && soundOn && state?.current_bid_team_id) playCue("bid");
+    prevBid.current = bidKey;
+  }, [bidKey, soundOn, state?.current_bid_team_id]);
+  useEffect(() => {
+    if (live.loading) return;
+    const id = lastResult?.id ?? null;
+    if (prevResult.current !== undefined && id && id !== prevResult.current && soundOn) {
+      playCue(lastResult?.result === "SOLD" ? "sold" : "unsold");
+    }
+    prevResult.current = id;
+  }, [lastResult?.id, lastResult?.result, soundOn, live.loading]);
+
   return (
-    <div className="obs-overlay flex min-h-screen items-center justify-center bg-transparent p-5 sm:p-8">
+    <div className="obs-overlay flex min-h-screen items-center justify-center bg-transparent p-[clamp(8px,2.5vmin,32px)]">
       <ResultFlash
         results={live.results}
         playerById={live.playerById}
         teamById={live.teamById}
       />
-      <article className="obs-player-card animate-bid-pop w-full max-w-[430px]" aria-live="polite">
+      <article className="obs-player-card animate-bid-pop obs-card-size w-full" aria-live="polite">
         <div className="obs-frame-line" aria-hidden="true" />
         <header className="flex items-center justify-between px-6 pb-3 pt-5">
           <div>

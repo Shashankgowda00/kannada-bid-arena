@@ -329,3 +329,21 @@
     letter-spacing: 0.01em;
   }
 }
+
+/* OBS overlay sizing: scales with 720p/1080p/1440p/4K and narrow sources. */
+@utility obs-card-size {
+  max-width: clamp(280px, 30vw, 560px);
+  font-size: clamp(13px, 1.4vmin, 22px);
+}
+
+@media (max-width: 480px) {
+  .obs-overlay .obs-card-size { max-width: 100%; }
+}
+
+@media (max-height: 760px) {
+  .obs-overlay .obs-portrait { height: clamp(180px, 38vh, 300px); }
+}
+
+@media (min-height: 1400px) {
+  .obs-overlay .obs-card-size { zoom: 1.35; }
+}
