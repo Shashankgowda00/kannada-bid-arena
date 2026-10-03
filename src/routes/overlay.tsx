@@ -33,6 +33,12 @@ function OverlayPage() {
   const bidding = state?.status === "LIVE" && state?.bidding_open === true;
   const seconds = useCountdown(state?.timer_ends_at ?? null, bidding);
   const lastResult = live.results[0] ?? null;
+  const playerResult = player
+    ? live.results.find((r) => r.player_id === player.id) ?? null
+    : null;
+  const outcome =
+    player?.status === "SOLD" ? "SOLD" : player?.status === "UNSOLD" ? "UNSOLD" : bidding ? "OPEN" : "WAIT";
+  const bidKey = `${state?.current_bid ?? "base"}-${state?.current_bid_team_id ?? "none"}`;
 
   return (
     <div className="obs-overlay flex min-h-screen items-center justify-center bg-transparent p-5 sm:p-8">
@@ -71,7 +77,12 @@ function OverlayPage() {
             On the block
           </span>
           <div className="absolute bottom-3 right-4 border border-primary/50 bg-card/90 px-3 py-1 text-center">
-            <p className="display text-2xl leading-none">{bidding ? seconds : "--"}</p>
+            <p
+              key={bidding ? seconds : "idle"}
+              className={`display text-2xl leading-none ${bidding && seconds <= 5 && seconds > 0 ? "animate-timer-urgent" : "animate-bid-pop"}`}
+            >
+              {bidding ? seconds : "--"}
+            </p>
             <p className="text-[9px] uppercase text-muted-foreground">Seconds</p>
           </div>
         </div>
@@ -84,6 +95,23 @@ function OverlayPage() {
             {player?.player_code ?? state?.tournament_name ?? "Kannada Gamers Premier League"}
           </p>
         </section>
+
+        <div className="mx-4 my-2" aria-live="assertive">
+          {outcome === "OPEN" && (
+            <p className="obs-state-open animate-live-pulse display py-1.5 text-center text-lg uppercase">● Bidding open</p>
+          )}
+          {outcome === "SOLD" && (
+            <p key="sold" className="obs-state-sold animate-hammer display py-1.5 text-center text-lg uppercase">
+              Sold · {live.teamById(player?.sold_team_id ?? playerResult?.team_id)?.name ?? "team"} · {formatMoney(player?.sold_price ?? playerResult?.final_price)}
+            </p>
+          )}
+          {outcome === "UNSOLD" && (
+            <p key="unsold" className="obs-state-unsold animate-bid-pop display py-1.5 text-center text-lg uppercase">Unsold</p>
+          )}
+          {outcome === "WAIT" && state?.status !== "PAUSED" && (
+            <p className="display border border-border py-1.5 text-center text-lg uppercase text-muted-foreground">Bidding closed</p>
+          )}
+        </div>
 
         <div className="mx-4 grid grid-cols-2 border-x border-primary/45">
           <div className="border-r border-primary/45 px-4 py-3 text-center">
@@ -101,7 +129,7 @@ function OverlayPage() {
           <div className="mt-1 grid grid-cols-2">
             <div className="border-r border-primary/45 px-2 py-3 text-center">
               <p className="text-[9px] uppercase text-muted-foreground">Current bid</p>
-              <p className="display mt-1 text-3xl text-primary">
+              <p key={bidKey} className="display mt-1 text-3xl text-primary animate-bid-pop">
                 {state?.current_bid != null
                   ? formatMoney(state.current_bid)
                   : formatMoney(player?.base_price)}
@@ -112,7 +140,9 @@ function OverlayPage() {
               <p className="text-[9px] uppercase text-muted-foreground">Current bidder</p>
               {team ? (
                 <>
-                  <TeamLogo team={team} className="mt-2 size-10 rounded-none border-primary/50" />
+                  <span key={team.id} className="animate-scale-in mt-2 block">
+                    <TeamLogo team={team} className="size-10 rounded-none border-primary/50" />
+                  </span>
                   <p className="display mt-1 max-w-full text-lg uppercase leading-tight">{team.name}</p>
                 </>
               ) : (

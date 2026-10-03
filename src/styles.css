@@ -274,6 +274,37 @@
   border: 1px solid color-mix(in oklab, var(--destructive) 70%, transparent);
 }
 
+@utility obs-state-open {
+  background: color-mix(in oklab, var(--sold) 16%, transparent);
+  border: 1px solid color-mix(in oklab, var(--sold) 70%, transparent);
+  color: var(--sold);
+}
+
+@utility obs-state-sold {
+  background: color-mix(in oklab, var(--primary) 18%, transparent);
+  border: 1px solid var(--primary);
+  color: var(--primary);
+}
+
+@utility obs-state-unsold {
+  background: color-mix(in oklab, var(--unsold) 16%, transparent);
+  border: 1px solid color-mix(in oklab, var(--unsold) 75%, transparent);
+  color: var(--unsold);
+}
+
+@keyframes timer-urgent {
+  0%, 100% { transform: scale(1); color: var(--destructive); }
+  50% { transform: scale(1.15); color: var(--foreground); }
+}
+
+@utility animate-timer-urgent {
+  animation: timer-urgent 1s ease-in-out infinite;
+}
+
+@utility animate-live-pulse {
+  animation: pulse-ring 1.6s ease-out infinite;
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
