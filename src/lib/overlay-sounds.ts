@@ -1,7 +1,13 @@
 /** Synthesized broadcast cues (no audio files needed). Browser-only. */
 let ctx: AudioContext | null = null;
+let masterVolume = 0.8;
+
+export function setCueVolume(v: number) {
+  masterVolume = Math.min(1, Math.max(0, v));
+}
 
 function tone(freq: number, start: number, dur: number, type: OscillatorType, gain = 0.25) {
+  gain *= masterVolume;
   if (!ctx) ctx = new AudioContext();
   const t = ctx.currentTime + start;
   const osc = ctx.createOscillator();
