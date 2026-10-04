@@ -548,13 +548,72 @@ function Bullet({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Checkline({ children }: { children: React.ReactNode }) {
+const CHECKLIST_KEY = "kgpl-golive-checklist";
+
+function useChecklist() {
+  const [checked, setChecked] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(window.localStorage.getItem(CHECKLIST_KEY) ?? "{}");
+    } catch {
+      return {};
+    }
+  });
+  const toggle = (id: string) =>
+    setChecked((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try {
+        window.localStorage.setItem(CHECKLIST_KEY, JSON.stringify(next));
+      } catch {
+        /* private mode */
+      }
+      return next;
+    });
+  return { checked, toggle };
+}
+
+const CHECKLIST_IDS = [
+  "overlay-pasted",
+  "shutdown-unticked",
+  "background-source",
+  "test-recording",
+  "sound-checked",
+  "panel-open",
+  "visibility-set",
+];
+
+const ChecklistContext = React.createContext<ReturnType<typeof useChecklist> | null>(null);
+
+function ChecklistProgress() {
+  const ctx = React.useContext(ChecklistContext);
+  if (!ctx) return null;
+  const done = CHECKLIST_IDS.filter((id) => ctx.checked[id]).length;
   return (
-    <li className="flex items-start gap-2">
-      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded border border-primary/50 bg-primary/10">
-        <Check className="size-3.5 text-primary" />
-      </span>
-      {children}
+    <span className="rounded-full border border-primary/50 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+      {done} / {CHECKLIST_IDS.length} done
+    </span>
+  );
+}
+
+function Checkline({ id, children }: { id: string; children: React.ReactNode }) {
+  const ctx = React.useContext(ChecklistContext);
+  const done = !!ctx?.checked[id];
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => ctx?.toggle(id)}
+        aria-pressed={done}
+        className="flex w-full items-start gap-2 rounded-lg p-1.5 text-left transition-colors hover:bg-secondary/60"
+      >
+        <span
+          className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded border transition-colors ${
+            done ? "border-sold bg-sold/20" : "border-primary/50 bg-primary/10"
+          }`}
+        >
+          {done && <Check className="size-3.5 text-sold" />}
+        </span>
+        <span className={done ? "text-muted-foreground line-through" : ""}>{children}</span>
+      </button>
     </li>
   );
 }
