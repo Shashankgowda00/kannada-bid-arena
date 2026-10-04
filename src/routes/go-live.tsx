@@ -584,10 +584,10 @@ const CHECKLIST_IDS = [
   "visibility-set",
 ];
 
-const ChecklistContext = React.createContext<ReturnType<typeof useChecklist> | null>(null);
+const ChecklistContext = createContext<ReturnType<typeof useChecklist> | null>(null);
 
 function ChecklistProgress() {
-  const ctx = React.useContext(ChecklistContext);
+  const ctx = useContext(ChecklistContext);
   if (!ctx) return null;
   const done = CHECKLIST_IDS.filter((id) => ctx.checked[id]).length;
   return (
@@ -598,7 +598,7 @@ function ChecklistProgress() {
 }
 
 function Checkline({ id, children }: { id: string; children: React.ReactNode }) {
-  const ctx = React.useContext(ChecklistContext);
+  const ctx = useContext(ChecklistContext);
   const done = !!ctx?.checked[id];
   return (
     <li>
