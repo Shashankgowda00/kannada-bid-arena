@@ -437,6 +437,7 @@ function GoLivePage() {
         </section>
 
         {/* ---------- Checklist ---------- */}
+        <ChecklistContext.Provider value={checklist}>
         <section className="glass mt-8 rounded-2xl p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="display text-2xl">Before you press Go live</h2>
