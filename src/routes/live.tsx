@@ -80,6 +80,9 @@ function LivePage() {
             <Button variant="secondary" size="sm" asChild>
               <Link to="/overlay">Stream overlay</Link>
             </Button>
+            <Button variant="secondary" size="sm" asChild>
+              <Link to="/go-live">Go-live guide</Link>
+            </Button>
           </div>
         </div>
 

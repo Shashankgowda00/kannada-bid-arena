@@ -30,6 +30,7 @@ export function SiteHeader() {
         <nav className="ml-auto flex flex-wrap items-center gap-1 text-sm">
           <NavLink to="/live" label="Live" icon />
           <NavLink to="/results" label="Results" />
+          <NavLink to="/go-live" label="Go Live" />
           {isAdmin && <NavLink to="/admin" label="Auctioneer" />}
           {team && <NavLink to="/owner" label="My Team" />}
           {session ? (
