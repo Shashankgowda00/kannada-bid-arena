@@ -554,13 +554,14 @@ function Bullet({ children }: { children: React.ReactNode }) {
 const CHECKLIST_KEY = "kgpl-golive-checklist";
 
 function useChecklist() {
-  const [checked, setChecked] = useState<Record<string, boolean>>(() => {
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  useEffect(() => {
     try {
-      return JSON.parse(window.localStorage.getItem(CHECKLIST_KEY) ?? "{}");
+      setChecked(JSON.parse(window.localStorage.getItem(CHECKLIST_KEY) ?? "{}"));
     } catch {
-      return {};
+      /* ignore */
     }
-  });
+  }, []);
   const toggle = (id: string) =>
     setChecked((prev) => {
       const next = { ...prev, [id]: !prev[id] };
