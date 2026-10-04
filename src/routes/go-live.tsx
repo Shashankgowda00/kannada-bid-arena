@@ -64,8 +64,28 @@ function GoLivePage() {
 
   function copy(text: string, label: string) {
     if (!text) return;
-    navigator.clipboard?.writeText(text);
-    toast.success(`${label} copied`);
+    const done = () => toast.success(`${label} copied`);
+    const fallback = () => {
+      const ta = window.document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      window.document.body.appendChild(ta);
+      ta.select();
+      try {
+        window.document.execCommand("copy");
+        done();
+      } catch {
+        toast.error("Copy failed — select the link and copy it manually.");
+      }
+      window.document.body.removeChild(ta);
+    };
+    navigator.clipboard
+      ?.writeText(text)
+      .then(done)
+      .catch(fallback)
+      ?? fallback();
   }
 
   return (
