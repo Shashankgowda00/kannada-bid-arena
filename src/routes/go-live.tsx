@@ -468,6 +468,7 @@ function GoLivePage() {
             </Button>
           </div>
         </section>
+        </ChecklistContext.Provider>
       </main>
     </div>
   );
