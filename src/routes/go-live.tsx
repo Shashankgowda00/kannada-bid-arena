@@ -54,6 +54,7 @@ const RESOLUTIONS = [
 
 function GoLivePage() {
   const [origin, setOrigin] = useState("");
+  const checklist = useChecklist();
 
   useEffect(() => {
     setOrigin(window.location.origin);
