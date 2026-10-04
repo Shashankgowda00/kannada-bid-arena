@@ -138,11 +138,18 @@ function AdminPage() {
             <p className="text-xs tracking-[0.3em] text-primary">AUCTIONEER CONTROL</p>
             <h1 className="text-3xl">{state?.tournament_name}</h1>
           </div>
-          <Button variant="secondary" asChild>
-            <a href="/overlay" target="_blank" rel="noreferrer">
-              <ExternalLink className="size-4" /> OBS Overlay
-            </a>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" asChild>
+              <a href="/overlay" target="_blank" rel="noreferrer">
+                <ExternalLink className="size-4" /> OBS Overlay
+              </a>
+            </Button>
+            <Button variant="secondary" asChild>
+              <Link to="/go-live">
+                <FileText className="size-4" /> Go-live guide
+              </Link>
+            </Button>
+          </div>
         </div>
 
         <Tabs defaultValue="control">
