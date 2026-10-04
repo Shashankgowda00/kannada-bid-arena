@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import {
   Check,
   Copy,
@@ -54,6 +54,7 @@ const RESOLUTIONS = [
 
 function GoLivePage() {
   const [origin, setOrigin] = useState("");
+  const checklist = useChecklist();
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -402,20 +403,57 @@ function GoLivePage() {
               Paste it again from YouTube Studio (keys change when you regenerate), and make
               sure the Service is <b>YouTube</b>, not “Custom”.
             </Faq>
+            <Faq id="health" q="How do I check my YouTube stream health while live?">
+              In YouTube Studio open your live stream and look at the <b>Stream health</b>{" "}
+              indicator near the preview. Green means YouTube is receiving a steady signal;
+              yellow or red means data is arriving too slowly or unevenly. Click it for
+              details — YouTube tells you if your bitrate is too low, too high, or unstable.
+              Also watch the <b>Stream status</b> bar at the bottom of OBS: it shows your
+              live bitrate, CPU usage and dropped frames in real time.
+            </Faq>
+            <Faq id="bitrate" q="The bitrate keeps dropping or YouTube says it's too low">
+              Your upload speed is the limit — run a speed test and keep the OBS bitrate
+              under about 70% of your measured upload. For 1080p use 6,000 Kbps, for 720p
+              use 4,500 Kbps (Settings → Output → Streaming). If your internet is shared or
+              unstable, drop to 720p rather than fighting for 1080p. In YouTube Studio's
+              stream health panel, “Excellent” connection means the bitrate is holding
+              steady.
+            </Faq>
+            <Faq id="dropped" q="OBS shows dropped frames">
+              Dropped frames mean your internet can't keep up, not your PC. The counter sits
+              in the OBS status bar (bottom right). Fixes in order: lower the bitrate by
+              1,000–2,000 Kbps, switch from Wi-Fi to a wired cable, close other uploads
+              (cloud backups, other streams), and if it continues, drop the output
+              resolution to 720p. A few dropped frames at stream start is normal — worry
+              only if the number keeps climbing.
+            </Faq>
+            <Faq id="lag" q="The stream lags or stutters but no frames are dropped">
+              That's your PC struggling to encode, not the network. Check the CPU number in
+              the OBS status bar — if it's near max, lower the FPS from 60 to 30 (Settings →
+              Video), switch the encoder to hardware (NVENC/AMF/QuickSync) in Settings →
+              Output, and close heavy apps like extra browser tabs.
+            </Faq>
           </Accordion>
         </section>
 
         {/* ---------- Checklist ---------- */}
+        <ChecklistContext.Provider value={checklist}>
         <section className="glass mt-8 rounded-2xl p-5">
-          <h2 className="display text-2xl">Before you press Go live</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="display text-2xl">Before you press Go live</h2>
+            <ChecklistProgress />
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Tick each item as you finish it — your progress is saved on this device.
+          </p>
           <ul className="mt-3 space-y-2 text-sm">
-            <Checkline>Overlay link pasted into a Browser source at 1920 × 1080</Checkline>
-            <Checkline>“Shutdown source when not visible” unticked</Checkline>
-            <Checkline>Game or camera source sitting under the overlay in the list</Checkline>
-            <Checkline>Test recording watched back — bid, logo, timer and SOLD all moved</Checkline>
-            <Checkline>Sound link used (if you want cues) and volume checked</Checkline>
-            <Checkline>Auctioneer panel open in a second monitor or laptop</Checkline>
-            <Checkline>Stream visibility set — Public, Unlisted or Private</Checkline>
+            <Checkline id="overlay-pasted">Overlay link pasted into a Browser source at 1920 × 1080</Checkline>
+            <Checkline id="shutdown-unticked">“Shutdown source when not visible” unticked</Checkline>
+            <Checkline id="background-source">Game or camera source sitting under the overlay in the list</Checkline>
+            <Checkline id="test-recording">Test recording watched back — bid, logo, timer and SOLD all moved</Checkline>
+            <Checkline id="sound-checked">Sound link used (if you want cues) and volume checked</Checkline>
+            <Checkline id="panel-open">Auctioneer panel open in a second monitor or laptop</Checkline>
+            <Checkline id="visibility-set">Stream visibility set — Public, Unlisted or Private</Checkline>
           </ul>
           <div className="mt-5 flex flex-wrap gap-2">
             <Button asChild>
@@ -430,6 +468,7 @@ function GoLivePage() {
             </Button>
           </div>
         </section>
+        </ChecklistContext.Provider>
       </main>
     </div>
   );
@@ -512,13 +551,73 @@ function Bullet({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Checkline({ children }: { children: React.ReactNode }) {
+const CHECKLIST_KEY = "kgpl-golive-checklist";
+
+function useChecklist() {
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    try {
+      setChecked(JSON.parse(window.localStorage.getItem(CHECKLIST_KEY) ?? "{}"));
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const toggle = (id: string) =>
+    setChecked((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try {
+        window.localStorage.setItem(CHECKLIST_KEY, JSON.stringify(next));
+      } catch {
+        /* private mode */
+      }
+      return next;
+    });
+  return { checked, toggle };
+}
+
+const CHECKLIST_IDS = [
+  "overlay-pasted",
+  "shutdown-unticked",
+  "background-source",
+  "test-recording",
+  "sound-checked",
+  "panel-open",
+  "visibility-set",
+];
+
+const ChecklistContext = createContext<ReturnType<typeof useChecklist> | null>(null);
+
+function ChecklistProgress() {
+  const ctx = useContext(ChecklistContext);
+  if (!ctx) return null;
+  const done = CHECKLIST_IDS.filter((id) => ctx.checked[id]).length;
   return (
-    <li className="flex items-start gap-2">
-      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded border border-primary/50 bg-primary/10">
-        <Check className="size-3.5 text-primary" />
-      </span>
-      {children}
+    <span className="rounded-full border border-primary/50 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+      {done} / {CHECKLIST_IDS.length} done
+    </span>
+  );
+}
+
+function Checkline({ id, children }: { id: string; children: React.ReactNode }) {
+  const ctx = useContext(ChecklistContext);
+  const done = !!ctx?.checked[id];
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => ctx?.toggle(id)}
+        aria-pressed={done}
+        className="flex w-full items-start gap-2 rounded-lg p-1.5 text-left transition-colors hover:bg-secondary/60"
+      >
+        <span
+          className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded border transition-colors ${
+            done ? "border-sold bg-sold/20" : "border-primary/50 bg-primary/10"
+          }`}
+        >
+          {done && <Check className="size-3.5 text-sold" />}
+        </span>
+        <span className={done ? "text-muted-foreground line-through" : ""}>{children}</span>
+      </button>
     </li>
   );
 }
