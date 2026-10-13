@@ -5,7 +5,12 @@ import { Gavel, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
-import { provisionAuctioneer, adminExists, getMyAccess } from "@/lib/auction.functions";
+import {
+  provisionAuctioneer,
+  adminExists,
+  getMyAccess,
+  claimDeviceSession,
+} from "@/lib/auction.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,6 +45,7 @@ function AuthPage() {
   const checkAdmin = useServerFn(adminExists);
   const claim = useServerFn(provisionAuctioneer);
   const myAccess = useServerFn(getMyAccess);
+  const claimSession = useServerFn(claimDeviceSession);
 
   useEffect(() => {
     checkAdmin()
@@ -50,6 +56,10 @@ function AuthPage() {
   async function routeAfterLogin() {
     try {
       const access = await myAccess();
+      if (access.team && !access.roles.includes("admin")) {
+        await claimSession().catch(() => {});
+        await supabase.auth.signOut({ scope: "others" }).catch(() => {});
+      }
       if (access.roles.includes("admin")) navigate({ to: "/admin" });
       else if (access.team) navigate({ to: "/owner" });
       else navigate({ to: "/live" });
