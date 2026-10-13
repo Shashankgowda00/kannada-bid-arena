@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { getMyAccess } from "@/lib/auction.functions";
+import { toast } from "sonner";
+import { getMyAccess, checkDeviceSession } from "@/lib/auction.functions";
 
 export function useSession() {
   const [session, setSession] = useState<Session | null>(null);
@@ -24,11 +25,29 @@ export function useSession() {
 export function useAccess() {
   const { session, ready } = useSession();
   const fetchAccess = useServerFn(getMyAccess);
+  const checkSession = useServerFn(checkDeviceSession);
   const access = useQuery({
     queryKey: ["my-access", session?.user.id ?? null],
     queryFn: () => fetchAccess(),
     enabled: !!session,
   });
+  const isOwnerOnly =
+    !!access.data?.team && !(access.data?.roles ?? []).includes("admin");
+  const device = useQuery({
+    queryKey: ["device-session", session?.user.id ?? null],
+    queryFn: () => checkSession(),
+    enabled: !!session && isOwnerOnly,
+    refetchInterval: 10000,
+    refetchOnWindowFocus: true,
+  });
+  useEffect(() => {
+    if (device.data && !device.data.active) {
+      toast.error("You were signed out because your team logged in on another device.");
+      supabase.auth.signOut({ scope: "local" }).then(() => {
+        window.location.href = "/auth";
+      });
+    }
+  }, [device.data]);
 
   return {
     ready: ready && (!session || !access.isLoading),
