@@ -69,11 +69,54 @@ export const getMyAccess = createServerFn({ method: "GET" })
 /* BIDDING (team owners)                                               */
 /* ------------------------------------------------------------------ */
 
+/* Single device login for team owners: the latest sign-in wins. */
+function sessionIdOf(claims: unknown): string {
+  return String((claims as { session_id?: string })?.session_id ?? "");
+}
+
+export const claimDeviceSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = await getAdmin();
+    const sid = sessionIdOf(context.claims);
+    await admin
+      .from("active_sessions")
+      .upsert({ user_id: context.userId, session_id: sid, updated_at: new Date().toISOString() });
+    return { ok: true };
+  });
+
+export const checkDeviceSession = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = await getAdmin();
+    const sid = sessionIdOf(context.claims);
+    const { data } = await admin
+      .from("active_sessions")
+      .select("session_id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (!data) {
+      await admin.from("active_sessions").insert({ user_id: context.userId, session_id: sid });
+      return { active: true };
+    }
+    return { active: data.session_id === sid };
+  });
+
 export const placeBid = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { amount?: number }) => input ?? {})
   .handler(async ({ data, context }) => {
     const admin = await getAdmin();
+    {
+      const { data: act } = await admin
+        .from("active_sessions")
+        .select("session_id")
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      if (act && act.session_id !== sessionIdOf(context.claims)) {
+        throw new Error("Your team is signed in on another device. Sign in again to bid here.");
+      }
+    }
     const { data: team } = await admin
       .from("teams")
       .select("*")
