@@ -55,7 +55,7 @@ import {
   createTeamOwnerAccount,
 } from "@/lib/auction.functions";
 import { generateAuctionSummary, listAuctionReports, saveAuctionReport } from "@/lib/report.functions";
-import { downloadAuctionPdf } from "@/lib/pdf-report";
+import { downloadAuctionPdf, downloadPlayerDirectoryPdf } from "@/lib/pdf-report";
 import { Textarea } from "@/components/ui/textarea";
 import { fileToSquareDataUrl } from "@/lib/image";
 import { Button } from "@/components/ui/button";
@@ -80,6 +80,16 @@ import { formatMoney, formatTime } from "@/lib/format";
 import { downloadCsv, parseCsv } from "@/lib/csv";
 
 export const Route = createFileRoute("/_authenticated/admin")({
+  head: () => ({
+    meta: [
+      { title: "Auctioneer Control — Kannada Gamers Premier League" },
+      { name: "description", content: "Manage the KGPL player auction, teams, results and reports." },
+      { property: "og:title", content: "KGPL Auctioneer Control" },
+      { property: "og:description", content: "Manage the KGPL player auction, teams, results and reports." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: AdminPage,
 });
 
@@ -375,7 +385,12 @@ function AdminPage() {
 
           {/* ---------------- PLAYERS ---------------- */}
           <TabsContent value="players" className="mt-4">
-            <PlayersTab players={live.players} teams={live.teams} onAction={run} />
+            <PlayersTab
+              players={live.players}
+              teams={live.teams}
+              auctionState={state}
+              onAction={run}
+            />
           </TabsContent>
 
           {/* ---------------- TEAMS ---------------- */}
@@ -484,10 +499,12 @@ const emptyPlayer = {
 function PlayersTab({
   players,
   teams,
+  auctionState,
   onAction,
 }: {
   players: Player[];
   teams: Team[];
+  auctionState: AuctionState | null;
   onAction: (a: string, extra?: Record<string, unknown>, msg?: string) => Promise<void>;
 }) {
   const save = useServerFn(savePlayer);
@@ -499,6 +516,8 @@ function PlayersTab({
   const [search, setSearch] = useState("");
   const [form, setForm] = useState<Record<string, unknown>>({ ...emptyPlayer });
   const [open, setOpen] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const canDownloadDirectory = auctionState?.status === "IDLE" || auctionState?.status === "ENDED";
 
   const filtered = players.filter((p) =>
     `${p.name} ${p.category} ${p.player_code ?? ""}`.toLowerCase().includes(search.toLowerCase()),
@@ -550,6 +569,29 @@ function PlayersTab({
           className="max-w-xs"
         />
         <div className="ml-auto flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            disabled={!canDownloadDirectory || pdfBusy || phonesQ.isLoading}
+            title={canDownloadDirectory ? "Download player photos and mobile numbers as PDF" : "Available before the auction starts or after it ends"}
+            onClick={async () => {
+              setPdfBusy(true);
+              try {
+                const phoneData = phonesQ.data ?? (await fetchPhones());
+                await downloadPlayerDirectoryPdf({
+                  tournamentName: auctionState?.tournament_name ?? "Kannada Gamers Premier League",
+                  players,
+                  phones: phoneData.phones,
+                });
+                toast.success("Player PDF downloaded");
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : "Could not create player PDF");
+              } finally {
+                setPdfBusy(false);
+              }
+            }}
+          >
+            <FileText className="size-4" /> {pdfBusy ? "Preparing PDF…" : "Players PDF"}
+          </Button>
           <Button variant="secondary" asChild>
             <label className="cursor-pointer">
               <Upload className="size-4" /> Import CSV
