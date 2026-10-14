@@ -262,3 +262,86 @@ export async function downloadAuctionPdf(input: {
   const safeName = tournament.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
   doc.save(`${safeName || "kgpl"}-auction-report.pdf`);
 }
+
+export async function downloadPlayerDirectoryPdf(input: {
+  tournamentName: string;
+  players: Player[];
+  phones: Record<string, string>;
+}) {
+  const { jsPDF } = await import("jspdf");
+  const { default: autoTable } = await import("jspdf-autotable");
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const width = doc.internal.pageSize.getWidth();
+  const height = doc.internal.pageSize.getHeight();
+  const players = [...input.players].sort((a, b) => a.auction_order - b.auction_order);
+
+  autoTable(doc, {
+    startY: 96,
+    margin: { left: 34, right: 34, bottom: 48, top: 96 },
+    head: [["No.", "Photo", "Player", "Mobile number", "Category", "Role"]],
+    body: players.map((player, index) => [
+      String(index + 1),
+      "",
+      `${player.name}${player.player_code ? `\n${player.player_code}` : ""}`,
+      input.phones[player.id] || "—",
+      player.category || "—",
+      player.role || "—",
+    ]),
+    styles: { fontSize: 8, cellPadding: 6, minCellHeight: 52, textColor: INK, valign: "middle" },
+    headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: "bold" },
+    alternateRowStyles: { fillColor: PALE },
+    columnStyles: {
+      0: { cellWidth: 30, halign: "center" },
+      1: { cellWidth: 54, halign: "center" },
+      2: { cellWidth: 135 },
+      3: { cellWidth: 105 },
+      4: { cellWidth: 84 },
+      5: { cellWidth: "auto" },
+    },
+    didDrawCell: (data) => {
+      if (data.section !== "body" || data.column.index !== 1) return;
+      const photo = players[data.row.index]?.photo_url;
+      if (!photo?.startsWith("data:image/")) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(6);
+        doc.setTextColor(100, 108, 125);
+        doc.text("No photo", data.cell.x + data.cell.width / 2, data.cell.y + data.cell.height / 2 + 2, {
+          align: "center",
+        });
+        return;
+      }
+      try {
+        doc.addImage(photo, imageFormat(photo), data.cell.x + 7, data.cell.y + 6, 40, 40);
+      } catch {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(6);
+        doc.setTextColor(100, 108, 125);
+        doc.text("Photo unavailable", data.cell.x + data.cell.width / 2, data.cell.y + data.cell.height / 2 + 2, {
+          align: "center",
+        });
+      }
+    },
+    didDrawPage: () => {
+      doc.setFillColor(...NAVY);
+      doc.rect(0, 0, width, 66, "F");
+      doc.setFillColor(...GOLD);
+      doc.rect(0, 64, width, 2, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(12);
+      doc.text("KGPL  |  PLAYER CONTACT DIRECTORY", 34, 28);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.text(input.tournamentName || "Kannada Gamers Premier League", 34, 47);
+      doc.setDrawColor(215, 219, 228);
+      doc.line(34, height - 34, width - 34, height - 34);
+      doc.setTextColor(100, 108, 125);
+      doc.setFontSize(8);
+      doc.text(`${players.length} players · Generated ${new Date().toLocaleDateString("en-IN")}`, 34, height - 19);
+      doc.text(`Page ${doc.getNumberOfPages()}`, width - 34, height - 19, { align: "right" });
+    },
+  });
+
+  const safeName = input.tournamentName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+  doc.save(`${safeName || "kgpl"}-players.pdf`);
+}
