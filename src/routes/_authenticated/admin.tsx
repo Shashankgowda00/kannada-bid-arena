@@ -572,7 +572,7 @@ function PlayersTab({
           <Button
             variant="secondary"
             disabled={!canDownloadDirectory || pdfBusy || phonesQ.isLoading}
-            title={canDownloadDirectory ? "Download player photos and mobile numbers as PDF" : "Available before the auction starts or after it ends"}
+            title={canDownloadDirectory ? "Download player photos, mobile numbers and auction outcomes. Share the PDF only with intended recipients." : "Available before the auction starts or after it ends"}
             onClick={async () => {
               setPdfBusy(true);
               try {
@@ -581,6 +581,7 @@ function PlayersTab({
                   tournamentName: auctionState?.tournament_name ?? "Kannada Gamers Premier League",
                   players,
                   phones: phoneData.phones,
+                  teams,
                 });
                 toast.success("Player PDF downloaded");
               } catch (err) {
