@@ -581,6 +581,7 @@ function PlayersTab({
                   tournamentName: auctionState?.tournament_name ?? "Kannada Gamers Premier League",
                   players,
                   phones: phoneData.phones,
+                  teams,
                 });
                 toast.success("Player PDF downloaded");
               } catch (err) {

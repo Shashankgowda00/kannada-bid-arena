@@ -267,18 +267,20 @@ export async function downloadPlayerDirectoryPdf(input: {
   tournamentName: string;
   players: Player[];
   phones: Record<string, string>;
+  teams: Team[];
 }) {
   const { jsPDF } = await import("jspdf");
   const { default: autoTable } = await import("jspdf-autotable");
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape" });
   const width = doc.internal.pageSize.getWidth();
   const height = doc.internal.pageSize.getHeight();
   const players = [...input.players].sort((a, b) => a.auction_order - b.auction_order);
+  const teamName = (teamId: string | null) => input.teams.find((team) => team.id === teamId)?.name ?? "—";
 
   autoTable(doc, {
     startY: 96,
-    margin: { left: 34, right: 34, bottom: 48, top: 96 },
-    head: [["No.", "Photo", "Player", "Mobile number", "Category", "Role"]],
+    margin: { left: 32, right: 32, bottom: 48, top: 96 },
+    head: [["No.", "Photo", "Player", "Mobile number", "Category", "Role", "Status", "Winning team", "Final price"]],
     body: players.map((player, index) => [
       String(index + 1),
       "",
@@ -286,17 +288,23 @@ export async function downloadPlayerDirectoryPdf(input: {
       input.phones[player.id] || "—",
       player.category || "—",
       player.role || "—",
+      player.status || "—",
+      player.status === "SOLD" ? teamName(player.sold_team_id) : "—",
+      player.status === "SOLD" ? rs(player.sold_price) : "—",
     ]),
-    styles: { fontSize: 8, cellPadding: 6, minCellHeight: 52, textColor: INK, valign: "middle" },
+    styles: { fontSize: 7.5, cellPadding: 5, minCellHeight: 52, textColor: INK, valign: "middle" },
     headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: "bold" },
     alternateRowStyles: { fillColor: PALE },
     columnStyles: {
-      0: { cellWidth: 30, halign: "center" },
-      1: { cellWidth: 54, halign: "center" },
-      2: { cellWidth: 135 },
-      3: { cellWidth: 105 },
-      4: { cellWidth: 84 },
-      5: { cellWidth: "auto" },
+      0: { cellWidth: 27, halign: "center" },
+      1: { cellWidth: 48, halign: "center" },
+      2: { cellWidth: 112 },
+      3: { cellWidth: 91 },
+      4: { cellWidth: 70 },
+      5: { cellWidth: 65 },
+      6: { cellWidth: 60 },
+      7: { cellWidth: 126 },
+      8: { cellWidth: 82, halign: "right" },
     },
     didDrawCell: (data) => {
       if (data.section !== "body" || data.column.index !== 1) return;
@@ -329,7 +337,7 @@ export async function downloadPlayerDirectoryPdf(input: {
       doc.setTextColor(255, 255, 255);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(12);
-      doc.text("KGPL  |  PLAYER CONTACT DIRECTORY", 34, 28);
+      doc.text("KGPL  |  PLAYER AUCTION DIRECTORY", 34, 28);
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9);
       doc.text(input.tournamentName || "Kannada Gamers Premier League", 34, 47);
@@ -337,7 +345,7 @@ export async function downloadPlayerDirectoryPdf(input: {
       doc.line(34, height - 34, width - 34, height - 34);
       doc.setTextColor(100, 108, 125);
       doc.setFontSize(8);
-      doc.text(`${players.length} players · Generated ${new Date().toLocaleDateString("en-IN")}`, 34, height - 19);
+      doc.text(`${players.length} players · Contact details and auction outcomes · Generated ${new Date().toLocaleDateString("en-IN")}`, 34, height - 19);
       doc.text(`Page ${doc.getNumberOfPages()}`, width - 34, height - 19, { align: "right" });
     },
   });
