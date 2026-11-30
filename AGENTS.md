@@ -2,6 +2,7 @@
 
 - Completed-auction notes, summaries, and report snapshots live in `auction_reports`, so later auction resets cannot change historical PDFs.
 - Lovable AI Responses calls use server-only helpers with request-local run-ID propagation, keeping credentials and prompt context off the client.
+- Auctioneer, owner, and OBS live data flows through `useAuctionLive`, which patches authoritative auction events into the shared query cache and reconciles again after reconnects.
 
 <!-- LOVABLE:BEGIN -->
 > [!IMPORTANT]

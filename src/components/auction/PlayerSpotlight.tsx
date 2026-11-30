@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { User } from "lucide-react";
 import type { Player } from "@/hooks/useAuctionLive";
 import { formatMoney, initials } from "@/lib/format";
@@ -23,13 +24,7 @@ export function PlayerSpotlight({ player }: { player: Player | null }) {
     <div className="glass overflow-hidden rounded-2xl">
       <div className="relative flex items-center gap-4 border-b border-border/70 bg-gradient-to-r from-primary/15 to-transparent p-5">
         <div className="relative size-20 shrink-0 overflow-hidden rounded-xl border border-primary/40 bg-secondary">
-          {player.photo_url ? (
-            <img src={player.photo_url} alt={player.name} className="size-full object-cover" />
-          ) : (
-            <div className="display flex size-full items-center justify-center text-2xl text-primary">
-              {initials(player.name)}
-            </div>
-          )}
+          <PlayerPhoto player={player} />
         </div>
         <div className="min-w-0">
           <p className="text-xs tracking-[0.2em] text-primary">
@@ -67,6 +62,29 @@ export function PlayerSpotlight({ player }: { player: Player | null }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function PlayerPhoto({ player }: { player: Player }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const photoUrl = player.photo_url;
+
+  if (photoUrl && failedUrl !== photoUrl) {
+    return (
+      <img
+        key={`${player.id}:${photoUrl}`}
+        src={photoUrl}
+        alt={player.name}
+        className="size-full object-cover"
+        onError={() => setFailedUrl(photoUrl)}
+      />
+    );
+  }
+
+  return (
+    <div className="display flex size-full items-center justify-center text-2xl text-primary">
+      {initials(player.name)}
     </div>
   );
 }

@@ -1,6 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+
+const STATE_QUERY_KEY = ["auction_state"] as const;
+const PLAYERS_QUERY_KEY = ["players"] as const;
+const LIVE_QUERY_NAMES = ["auction_state", "teams", "players", "bids", "auction_results"] as const;
+type LiveQueryName = (typeof LIVE_QUERY_NAMES)[number];
 
 export type Team = {
   id: string;
@@ -77,10 +82,10 @@ const TEAM_COLUMNS =
 
 const table = <T,>(name: string, order?: { column: string; asc?: boolean }) => ({
   queryKey: [name],
-  queryFn: async (): Promise<T[]> => {
+  queryFn: async ({ signal }: { signal: AbortSignal }): Promise<T[]> => {
     let q = supabase.from(name as never).select(name === "teams" ? TEAM_COLUMNS : "*");
     if (order) q = q.order(order.column, { ascending: order.asc ?? true });
-    const { data, error } = await q;
+    const { data, error } = await q.abortSignal(signal);
     if (error) throw error;
     return (data ?? []) as T[];
   },
@@ -88,47 +93,212 @@ const table = <T,>(name: string, order?: { column: string; asc?: boolean }) => (
 
 export function useAuctionLive() {
   const qc = useQueryClient();
+  const realtimeStateRef = useRef<AuctionState | null>(null);
+  const stateEventVersionRef = useRef(0);
+  const stateCommitTimeRef = useRef(0);
+  const playerEventRowsRef = useRef(new Map<string, { player: Player; commitTime: number }>());
 
   const state = useQuery({
-    queryKey: ["auction_state"],
-    queryFn: async (): Promise<AuctionState | null> => {
+    queryKey: STATE_QUERY_KEY,
+    queryFn: async ({ signal }): Promise<AuctionState | null> => {
+      const eventVersionAtStart = stateEventVersionRef.current;
       const { data, error } = await supabase
         .from("auction_state")
         .select("*")
         .eq("id", 1)
+        .abortSignal(signal)
         .maybeSingle();
       if (error) throw error;
-      return data as AuctionState | null;
+      const fetched = data as AuctionState | null;
+      if (!fetched) return null;
+
+      const cached = qc.getQueryData<AuctionState | null>(STATE_QUERY_KEY);
+      const latestRealtime = realtimeStateRef.current;
+      const freshest = [cached, latestRealtime]
+        .filter((candidate): candidate is AuctionState => candidate !== null && candidate !== undefined)
+        .reduce<AuctionState | null>((latest, candidate) => {
+          if (!latest || Date.parse(candidate.updated_at) >= Date.parse(latest.updated_at)) {
+            return candidate;
+          }
+          return latest;
+        }, null);
+
+      if (freshest && Date.parse(freshest.updated_at) > Date.parse(fetched.updated_at)) {
+        return freshest;
+      }
+      if (
+        freshest &&
+        stateEventVersionRef.current !== eventVersionAtStart &&
+        Date.parse(freshest.updated_at) >= Date.parse(fetched.updated_at)
+      ) {
+        return freshest;
+      }
+      return fetched;
     },
   });
   const teams = useQuery(table<Team>("teams", { column: "name" }));
-  const players = useQuery(table<Player>("players", { column: "auction_order" }));
+  const players = useQuery({
+    queryKey: PLAYERS_QUERY_KEY,
+    queryFn: async ({ signal }): Promise<Player[]> => {
+      const { data, error } = await supabase
+        .from("players")
+        .select("*")
+        .order("auction_order", { ascending: true })
+        .abortSignal(signal);
+      if (error) throw error;
+
+      const rows = new Map((data ?? []).map((row) => [row.id, row as Player]));
+      for (const [id, update] of playerEventRowsRef.current) rows.set(id, update.player);
+      return [...rows.values()].sort((a, b) => a.auction_order - b.auction_order);
+    },
+  });
   const results = useQuery(table<Result>("auction_results", { column: "created_at", asc: false }));
   const bids = useQuery(table<Bid>("bids", { column: "created_at", asc: false }));
   const categories = useQuery(table<{ id: string; name: string; max_per_team: number | null }>("categories", { column: "name" }));
 
   useEffect(() => {
+    const pendingRefreshes = new Set<LiveQueryName>();
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    let hasSubscribed = false;
+
+    const scheduleRefresh = (...names: LiveQueryName[]) => {
+      names.forEach((name) => pendingRefreshes.add(name));
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        const toRefresh = [...pendingRefreshes];
+        pendingRefreshes.clear();
+        toRefresh.forEach((name) => {
+          void qc.invalidateQueries({ queryKey: [name], exact: true });
+        });
+      }, 120);
+    };
+
+    const patchState = (incoming: AuctionState, commitTime: number) => {
+      if (incoming.id !== 1) return;
+      if (commitTime > 0 && commitTime < stateCommitTimeRef.current) return;
+
+      const cached = qc.getQueryData<AuctionState | null>(STATE_QUERY_KEY);
+      const previous = cached ?? realtimeStateRef.current;
+      if (previous && Date.parse(incoming.updated_at) < Date.parse(previous.updated_at)) return;
+      if (
+        previous &&
+        incoming.updated_at === previous.updated_at &&
+        incoming.current_player_id === previous.current_player_id &&
+        incoming.last_event?.startsWith("BID:") &&
+        incoming.current_bid !== null &&
+        previous.current_bid !== null &&
+        incoming.current_bid < previous.current_bid
+      ) {
+        return;
+      }
+
+      if (commitTime > 0) stateCommitTimeRef.current = commitTime;
+      stateEventVersionRef.current += 1;
+      realtimeStateRef.current = incoming;
+      void qc.cancelQueries({ queryKey: STATE_QUERY_KEY, exact: true });
+      qc.setQueryData<AuctionState | null>(STATE_QUERY_KEY, (current) => {
+        if (current && Date.parse(current.updated_at) > Date.parse(incoming.updated_at)) return current;
+        return incoming;
+      });
+
+      if (previous?.current_player_id !== incoming.current_player_id) {
+        scheduleRefresh("players", "teams", "auction_results");
+      }
+      if (incoming.last_event === "UNDO") scheduleRefresh("auction_results");
+    };
+
     const channel = supabase
-      .channel("kgpl-auction")
-      .on("postgres_changes", { event: "*", schema: "public", table: "auction_state" }, () =>
-        qc.invalidateQueries({ queryKey: ["auction_state"] }),
+      .channel(`kgpl-auction-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "auction_state", filter: "id=eq.1" },
+        (payload) => {
+          patchState(payload.new as AuctionState, Date.parse(payload.commit_timestamp));
+        },
       )
-      .on("postgres_changes", { event: "*", schema: "public", table: "teams" }, () =>
-        qc.invalidateQueries({ queryKey: ["teams"] }),
-      )
-      .on("postgres_changes", { event: "*", schema: "public", table: "players" }, () =>
-        qc.invalidateQueries({ queryKey: ["players"] }),
-      )
-      .on("postgres_changes", { event: "*", schema: "public", table: "bids" }, () =>
-        qc.invalidateQueries({ queryKey: ["bids"] }),
-      )
-      .on("postgres_changes", { event: "*", schema: "public", table: "auction_results" }, () => {
-        qc.invalidateQueries({ queryKey: ["auction_results"] });
-        qc.invalidateQueries({ queryKey: ["players"] });
-        qc.invalidateQueries({ queryKey: ["teams"] });
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "bids" }, (payload) => {
+        const incoming = payload.new as Bid;
+        const cached = qc.getQueryData<Bid[]>(["bids"]);
+        if (cached) {
+          void qc.cancelQueries({ queryKey: ["bids"], exact: true });
+          qc.setQueryData<Bid[]>(["bids"], (current) => {
+            if (!current) return current;
+            return [incoming, ...current.filter((bid) => bid.id !== incoming.id)].sort(
+              (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
+            );
+          });
+        }
+        scheduleRefresh("auction_state", "bids");
       })
-      .subscribe();
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "auction_results" }, (payload) => {
+        const incoming = payload.new as Result;
+        const cached = qc.getQueryData<Result[]>(["auction_results"]);
+        if (cached) {
+          void qc.cancelQueries({ queryKey: ["auction_results"], exact: true });
+          qc.setQueryData<Result[]>(["auction_results"], (current) => {
+            if (!current) return current;
+            return [incoming, ...current.filter((result) => result.id !== incoming.id)].sort(
+              (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
+            );
+          });
+        }
+        scheduleRefresh("auction_results", "players", "teams");
+      })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "players" }, (payload) => {
+        const player = payload.new as Player;
+        const commitTime = Date.parse(payload.commit_timestamp);
+        const previous = playerEventRowsRef.current.get(player.id);
+        if (previous && commitTime > 0 && previous.commitTime > commitTime) return;
+        playerEventRowsRef.current.set(player.id, { player, commitTime });
+        void qc.cancelQueries({ queryKey: PLAYERS_QUERY_KEY, exact: true });
+        qc.setQueryData<Player[]>(PLAYERS_QUERY_KEY, (current) => {
+          if (!current) return current;
+          return [...current.filter((item) => item.id !== player.id), player].sort(
+            (a, b) => a.auction_order - b.auction_order,
+          );
+        });
+        scheduleRefresh("players");
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "players" }, (payload) => {
+        const player = payload.new as Player;
+        const commitTime = Date.parse(payload.commit_timestamp);
+        const previous = playerEventRowsRef.current.get(player.id);
+        if (previous && commitTime > 0 && previous.commitTime > commitTime) return;
+        playerEventRowsRef.current.set(player.id, { player, commitTime });
+        void qc.cancelQueries({ queryKey: PLAYERS_QUERY_KEY, exact: true });
+        qc.setQueryData<Player[]>(PLAYERS_QUERY_KEY, (current) => {
+          if (!current) return current;
+          return [...current.filter((item) => item.id !== player.id), player].sort(
+            (a, b) => a.auction_order - b.auction_order,
+          );
+        });
+        scheduleRefresh("players");
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "teams" }, () => {
+        scheduleRefresh("teams");
+      })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "teams" }, () => {
+        scheduleRefresh("teams");
+      })
+      .subscribe((status) => {
+        if (status !== "SUBSCRIBED") return;
+        if (hasSubscribed) {
+          scheduleRefresh(...LIVE_QUERY_NAMES);
+          return;
+        }
+        hasSubscribed = true;
+        const staleQueries = LIVE_QUERY_NAMES.filter((name) => {
+          const queryState = qc.getQueryState([name]);
+          return (
+            !queryState ||
+            (queryState.fetchStatus !== "fetching" && Date.now() - queryState.dataUpdatedAt > 10_000)
+          );
+        });
+        scheduleRefresh(...staleQueries);
+      });
     return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
       supabase.removeChannel(channel);
     };
   }, [qc]);

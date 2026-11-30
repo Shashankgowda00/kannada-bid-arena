@@ -1,0 +1,4 @@
+- [x] Trace the live auction state, player image binding, publication membership, and preview diagnostics.
+- [x] Make the shared live-data hook reconcile filtered realtime events, reject stale state, and refetch after reconnects.
+- [x] Ensure player photos switch with the selected player and fall back only when the image is unavailable.
+- [ ] Verify the auctioneer and OBS views; run available checks and report any live-auction tests blocked by current backend state.

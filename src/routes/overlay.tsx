@@ -49,6 +49,8 @@ function OverlayPage() {
   const playerResult = player
     ? live.results.find((r) => r.player_id === player.id) ?? null
     : null;
+  const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
+  const photoUrl = player?.photo_url ?? null;
   const outcome =
     player?.status === "SOLD" ? "SOLD" : player?.status === "UNSOLD" ? "UNSOLD" : bidding ? "OPEN" : "WAIT";
   const bidKey = `${state?.current_bid ?? "base"}-${state?.current_bid_team_id ?? "none"}`;
@@ -110,8 +112,14 @@ function OverlayPage() {
         </header>
 
         <div className="obs-portrait mx-4 overflow-hidden">
-          {player?.photo_url ? (
-            <img src={player.photo_url} alt={player.name} className="h-full w-full object-cover object-top" />
+          {photoUrl && failedPhotoUrl !== photoUrl ? (
+            <img
+              key={`${player?.id}:${photoUrl}`}
+              src={photoUrl}
+              alt={player?.name ?? "Auction player"}
+              className="h-full w-full object-cover object-top"
+              onError={() => setFailedPhotoUrl(photoUrl)}
+            />
           ) : (
             <div className="flex h-full items-center justify-center bg-secondary">
               <span className="display text-6xl text-muted-foreground">KGPL</span>
